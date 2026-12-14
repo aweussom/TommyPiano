@@ -1,0 +1,113 @@
+RESONANT GRAND  /  МАСТЕРСКАЯ  /  WORKSHOP
+© Nefoxya 2026 v12 Public release
+
+РУССКИЙ
+
+Нажмите «Мастерская» рядом с «Все пресеты». Выберите раздел слева.
+Регуляторы механики применяются при отпускании. Для сравнения
+сыграйте фразу ещё раз.
+
+КРИВЫЕ
+
+У каждой кривой семь подвижных точек. Тяните их вверх и вниз, крутите колесо
+или нажимайте − / +. Подпись под графиком выбирает точку. Золотая линия
+показывает текущую настройку, пунктирная — исходную. Зелёная метка
+показывает сильнейшее из удерживаемых нажатий или текущее положение
+педали. Внизу доступны четыре профиля, включая исходный. «Отменить»
+отменяет последнее изменение на странице, повторное нажатие его
+восстанавливает. «Сброс» действует только на открытую страницу.
+
+01  Сила нажатия. По горизонтали входная скорость MIDI, по вертикали
+    скорость, передаваемая модели клавиши до применения регулятора «Туше».
+    Если клавиатура кажется тяжёлой, попробуйте «Лёгкое туше».
+02  Полупедаль. Задаёт подъём демпферов в зависимости от положения CC64.
+    Крайние положения всегда соответствуют 0 и 127. Для промежуточного
+    хода нужна педаль, которая передаёт непрерывные значения CC64.
+03  Жёсткость войлока. Масштабирует сопротивление молоточков по регистрам.
+04  Микрострой. Добавляет до ±35 центов к строю, включая растяжку.
+05  Затухание струн. Изменяет время свободного затухания по регистрам.
+06  Разброс унисона. Задаёт расхождение частот струн одной ноты.
+    У одиночных басовых струн биений унисона нет.
+
+Для кривых 03–06 между опорными нотами действует плавная интерполяция.
+Ниже A0 используется значение A0. Проценты указаны относительно
+базовой физической модели и текущего пресета.
+
+МЕХАНИКА
+
+Тяните шкалу по горизонтали или используйте колесо. Нажмите на название
+параметра, чтобы вернуть 100%. После удара на странице 07 видны
+рассчитанные пиковая сила, суммарное время контакта и максимальное
+сжатие войлока. В аккорде показан последний полученный Note On.
+
+07  Молоточки
+    Мягкость войлока меняет сжатие при нагрузке и начало уплотнения.
+    Масса молоточка влияет на энергию удара и инерцию механики.
+    Время релаксации задаёт запаздывание упругой реакции войлока.
+    Радиус головки определяет участие боковых участков в контакте.
+    Точка удара сдвигает место контакта вдоль струны и меняет спектр.
+    Гибкость стержня меняет частоты его изгибных колебаний.
+
+08  Струны и демпферы
+    Связь дуплекса и длина дуплекса управляют колебаниями отрезков
+    струн за подставкой от C4 и выше. Потери при изгибе влияют на
+    затухание обертонов. Трение демпфера задаёт сопротивление при
+    касании. Возврат демпфера меняет скорость опускания после отпускания
+    клавиши. Перекос головки меняет разницу высот контакта струн унисона.
+
+Переключение основного пресета сохраняет поправки Мастерской.
+В плагинах настройки сохраняются в проекте DAW. В Windows Studio
+сравнивайте настройки через A/B. Команда «Все пресеты» → «Сохранить
+настройки» записывает кривые и механику в файл .rgp. Перестройка
+инструмента может повлиять на уже звучащие ноты.
+
+ENGLISH
+
+Click Workshop beside All presets and select a page on the left. Release a
+mechanical control to apply it and replay the phrase to compare settings.
+Each page offers four profiles including the default.
+
+CURVES
+
+Each curve has seven movable points. Drag vertically, use the wheel
+or the − / + buttons. Click an axis label to select its point. Gold shows
+the edited curve. The dotted line shows the reference. The green marker
+tracks the strongest held note or current sustain position. Undo toggles
+the most recent edit on the page. Reset affects only the current page.
+
+01  Velocity maps incoming MIDI velocity on the horizontal axis to the
+    value sent to the Touch control on the vertical axis. Try Light touch
+    if the keyboard feels heavy.
+02  Half-pedal maps CC64 travel to damper lift. End stops are 0 and 127.
+    A continuous pedal is needed for intermediate positions.
+03  Felt stiffness scales the contact force law by register.
+04  Fine tuning adds up to ±35 cents on top of stretch tuning.
+05  String decay scales the free decay time by register.
+06  Unison spread sets tuning separation within a note. Single-wire
+    bass notes have no unison beats.
+
+Pages 03–06 interpolate between seven reference keys. The A0 setting
+also applies to lower keys. Percentages are relative to the underlying
+instrument and current preset.
+
+MECHANICS
+
+Drag scales horizontally on pages 07–08 or scroll over them. Click the
+parameter name to restore 100%. After a strike, page 07 displays simulated
+peak force, total contact time and maximum felt compression for the most
+recent Note On.
+
+07  Hammers. Softness changes indentation under load and the onset of felt
+    densification. Mass changes impact energy and inertia. Relaxation sets
+    the lag in felt response. Crown radius affects how much of the shoulders
+    touch the wire. Strike position moves contact along the speaking length.
+    Shank flexibility changes the bending frequencies of the hammer stem.
+08  Strings & dampers. Duplex coupling and length affect the short sections
+    behind the bridge from C4 up. Bending loss changes overtone decay.
+    Damper drag sets contact resistance. Damper return sets lowering speed.
+    Face misalignment offsets the contact heights across a unison.
+
+Workshop adjustments persist when changing the main preset. A DAW project
+stores all plug-in parameters. In Windows Studio, compare settings with A/B.
+All presets → Save preset writes curves and mechanics to an .rgp file.
+Rebuilding the instrument can affect notes already sounding.

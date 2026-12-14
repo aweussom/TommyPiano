@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.command text eol=lf
+*.mid binary
+*.ico binary
+*.png binary
+*.mp3 binary
+plugins/vendor/** linguist-vendored=true -whitespace

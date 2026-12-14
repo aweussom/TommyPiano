@@ -1,0 +1,55 @@
+Resonant Grand  ·  Windows x64  ·  VST3 + CLAP + Standalone
+© Nefoxya 2026 v12 Public release
+
+РУССКИЙ
+
+Нужен процессор x64 с AVX2 и FMA. Для игры без DAW запустите
+Resonant Grand.exe из распакованной папки. Нажмите Enter для демо.
+Кнопка «Мастерская» рядом с «Все пресеты» открывает кривые и настройки
+механики. См. Workshop.txt.
+
+Для плагинов нужна 64-разрядная DAW. Выберите поддерживаемый формат,
+распакуйте ZIP и закройте DAW перед копированием.
+
+VST3   Скопируйте папку Resonant Grand.vst3 целиком в
+       %CommonProgramFiles%\VST3
+CLAP   Скопируйте файл Resonant Grand.clap в
+       %CommonProgramFiles%\CLAP
+
+Также можно выбрать папку, которую уже сканирует ваша DAW.
+Запустите сканирование и добавьте Nefoxya / Resonant Grand на дорожку
+виртуального инструмента. Укажите MIDI-вход на дорожке. У рояля
+стереовыход, аудиовход не нужен.
+
+В редакторе нажмите «Все пресеты» и выберите один из 18 вариантов.
+Начните с Live, 44,1 или 48 кГц, 256–512 сэмплов. Если звук прерывается,
+попробуйте Eco и увеличьте буфер в DAW. HD требует больше ресурсов.
+При экспорте с флагом offline движок автоматически включает HD.
+Настройки сохраняются вместе с проектом DAW. Педали принимают CC64,
+CC66 и CC67. PANIC сбрасывает ноты и педали. Для смены языка нажмите RU / EN.
+
+ENGLISH
+
+Requires an x64 CPU with AVX2 and FMA. For standalone use, extract
+the folder and launch Resonant Grand.exe. Press Enter for the demo.
+Click Workshop next to All presets to edit response curves and physical
+controls. See Workshop.txt.
+
+Plug-ins require a 64-bit DAW. Choose a supported format, extract the ZIP
+and close your DAW before copying.
+
+VST3   Copy the entire Resonant Grand.vst3 folder to
+       %CommonProgramFiles%\VST3
+CLAP   Copy the Resonant Grand.clap file to
+       %CommonProgramFiles%\CLAP
+
+An existing scan folder configured in your DAW also works. Rescan plug-ins
+and load Nefoxya / Resonant Grand on an instrument track. Set MIDI input
+on the track. The instrument has a stereo output and no audio input.
+
+Open All presets to browse the 18 voices. Start with Live at 44.1 or 48 kHz
+and a 256–512 sample buffer. For dropouts, try Eco and a larger buffer.
+HD requires more CPU. When the host signals offline export, the engine
+automatically enables HD. Settings are saved in the host project.
+Pedals use CC64, CC66 and CC67. PANIC resets notes and pedals.
+Use RU / EN to change language.

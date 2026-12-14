@@ -1,0 +1,86 @@
+Resonant Grand  ·  macOS 13+  ·  Universal 2
+© Nefoxya 2026 v12 Public release
+
+РУССКИЙ
+
+Нажмите «Мастерская» рядом с «Все пресеты» для работы с кривыми и механикой.
+Руководство по настройкам находится в файле Workshop.txt.
+
+Для Apple Silicon и Intel x86-64-v3. Пакеты используют подпись ad hoc
+без Developer ID и нотариализации. Gatekeeper или DAW могут заблокировать
+загрузку. Оставьте защиту системы включённой.
+
+Распакуйте ZIP на Mac. Для приложения без DAW перенесите
+Resonant Grand.app в «Программы». Для установки плагина закройте DAW,
+выберите нужный формат и перенесите соответствующий пакет целиком.
+В Finder нажмите ⇧⌘G, чтобы открыть путь.
+
+Audio Unit   Resonant Grand.component    ~/Library/Audio/Plug-Ins/Components/
+VST3         Resonant Grand.vst3         ~/Library/Audio/Plug-Ins/VST3/
+CLAP         Resonant Grand.clap         ~/Library/Audio/Plug-Ins/CLAP/
+
+Создайте отсутствующую папку, если она нужна. Перезапустите DAW,
+повторите сканирование и добавьте Nefoxya / Resonant Grand как инструмент.
+Для Logic Pro и GarageBand выберите Audio Unit. В DAW настройте вход MIDI
+на дорожке. Настройки плагина сохраняются в проекте. Сигнал стерео.
+Для игры начните с Live и буфера 256–512 сэмплов. При флаге offline
+от хоста включается HD. Педали работают через CC64, CC66 и CC67.
+
+В отдельном приложении нажмите «Играть» для демо или «Открыть» для MIDI.
+Клавиши A W S E D F T G Y H U J K O L P ; играют от до первой октавы.
+Shift усиливает удар, пробел удерживает правую педаль. Можно играть мышью.
+«Порты» выбирает вход и выход CoreMIDI. Оба изначально выключены.
+REC начинает и завершает запись. MIDI сохраняет текущую композицию.
+WAV запускает экспорт в стерео 192 кГц, 24 бита, с нормализацией до −1,5 дБ
+и запасом 5 секунд на затухание. Второе нажатие предлагает отменить экспорт.
+В реальном времени приложение выводит звук через системное устройство,
+внутренняя частота 32 кГц. Язык меняется кнопками RU / EN.
+
+Проверка на Mac из папки с распакованными пакетами
+
+    ./Check.command
+
+Проверка установленного Audio Unit
+
+    /usr/bin/auval -v aumu RGrd Nfox
+
+ENGLISH
+
+Click Workshop next to All presets to edit response curves and physical
+parameters. See Workshop.txt for details.
+
+Requires Apple Silicon or Intel x86-64-v3. Bundles use ad hoc signatures
+without Developer ID or Apple notarization. Gatekeeper or your DAW may
+block loading. Keep system protection enabled.
+
+Extract on a Mac. For standalone use, move Resonant Grand.app to Applications.
+For a plug-in, close your DAW and copy the entire bundle to its folder.
+Press Shift-Command-G in Finder to go to a folder.
+
+Audio Unit   Resonant Grand.component    ~/Library/Audio/Plug-Ins/Components/
+VST3         Resonant Grand.vst3         ~/Library/Audio/Plug-Ins/VST3/
+CLAP         Resonant Grand.clap         ~/Library/Audio/Plug-Ins/CLAP/
+
+Create missing folders if required. Restart the DAW, rescan and load
+Nefoxya / Resonant Grand as an instrument.
+Use the Audio Unit for Logic Pro or GarageBand. Route MIDI on the track.
+Settings are stored in the host project. The instrument has stereo output.
+Start with Live and 256–512 samples. HD is automatic when the DAW signals
+offline rendering. Pedals use CC64, CC66 and CC67.
+
+In the app, press Play for the demo or Open to load MIDI. Play with the mouse
+or the physical keys A W S E D F T G Y H U J K O L P ; starting at middle C.
+Shift increases strike velocity. Space holds sustain. Choose CoreMIDI input
+and output in Ports. Both are off by default. REC starts and stops recording.
+MIDI saves the current performance. WAV exports normalized stereo 24-bit
+192 kHz audio with 5 seconds of tail and a −1.5 dB peak. Press WAV again
+to request cancellation. Live audio uses the system output and a 32 kHz
+internal rate. Use RU / EN to change language.
+
+Optional native verification on macOS, with all bundles still in the folder
+
+    ./Check.command
+
+After installing the Audio Unit
+
+    /usr/bin/auval -v aumu RGrd Nfox
