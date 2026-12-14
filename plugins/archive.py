@@ -23,8 +23,9 @@ def publish(platform):
         checker=folder/'Check.command'
         checker.write_bytes(Path('plugins/mac/Check.command').read_bytes().replace(b'\r\n',b'\n'))
         files.append(checker)
+    shutil.copyfile('LICENSE',folder/'LICENSE')
     shutil.copyfile('plugins/Workshop.txt',folder/'Workshop.txt')
-    files.extend([folder/'README.txt',folder/'Workshop.txt',*sorted(lic.glob('*.txt'))])
+    files.extend([folder/'README.txt',folder/'Workshop.txt',folder/'LICENSE',*sorted(lic.glob('*.txt'))])
     archive=PUBLIC/('Resonant-Grand-v12-'+platform+'.zip')
     with zipfile.ZipFile(archive,'w') as z:
         for f in files:

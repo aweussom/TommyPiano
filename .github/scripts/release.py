@@ -44,6 +44,11 @@ def verify_files(folder, base):
             rows.append(f"{hashlib.file_digest(file, 'sha256').hexdigest()}  {name}")
     if (folder / CHECKSUMS).read_text(encoding="ascii").splitlines() != rows:
         raise ValueError("SHA256SUMS.txt does not match the two release ZIPs")
+    license_text = Path("LICENSE").read_bytes()
+    for name in names:
+        with zipfile.ZipFile(folder / name) as package:
+            if package.namelist().count("LICENSE") != 1 or package.read("LICENSE") != license_text:
+                raise ValueError(f"{name}: missing, duplicate or incorrect project LICENSE")
     return [*names, CHECKSUMS]
 
 

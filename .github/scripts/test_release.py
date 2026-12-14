@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
 import release
@@ -22,13 +23,8 @@ class ReleaseTests(unittest.TestCase):
         work = work / "assets"
         work.mkdir()
         self.files = release.filenames(BASE)
-        sums = []
-        for name in self.files:
-            payload = name.encode()
-            (work / name).write_bytes(payload)
-            sums.append(f"{hashlib.sha256(payload).hexdigest()}  {name}\n")
-        (work / release.CHECKSUMS).write_text("".join(sums), encoding="ascii")
         self.enterContext(patch.object(release, "ASSETS", work))
+        self.write_packages()
         self.enterContext(patch.dict(os.environ, GITHUB_REF=MAIN, GITHUB_SHA=SHA,
                                      GITHUB_REPOSITORY="owner/instrument",
                                      GITHUB_SERVER_URL="https://github.com",
@@ -38,6 +34,20 @@ class ReleaseTests(unittest.TestCase):
         self.gh = self.enterContext(patch.object(release, "gh"))
         self.gh.side_effect = [SHA, "https://github.com/owner/instrument/releases"]
         self.view = self.enterContext(patch.object(release.subprocess, "run"))
+
+    def write_packages(self, invalid=None, content=None):
+        sums = []
+        for name in self.files:
+            path = release.ASSETS / name
+            with zipfile.ZipFile(path, "w") as package:
+                package.writestr("Licenses/CLAP.txt", b"dependency license")
+                if name != invalid:
+                    package.write("LICENSE")
+                elif content is not None:
+                    package.writestr("LICENSE", content)
+            payload = path.read_bytes()
+            sums.append(f"{hashlib.sha256(payload).hexdigest()}  {name}\n")
+        (release.ASSETS / release.CHECKSUMS).write_text("".join(sums), encoding="ascii")
 
     def test_first_push(self):
         release.publish(BASE)
@@ -115,4 +125,13 @@ class ReleaseTests(unittest.TestCase):
         (release.ASSETS / self.files[0]).write_bytes(b"corrupt")
         with self.assertRaisesRegex(ValueError, "SHA256"):
             release.publish(BASE)
+        self.gh.assert_not_called()
+
+    def test_project_license_required_even_with_valid_checksums(self):
+        for name in self.files:
+            for content in (None, b"wrong license"):
+                with self.subTest(archive=name, content=content):
+                    self.write_packages(invalid=name, content=content)
+                    with self.assertRaisesRegex(ValueError, name + ".*LICENSE"):
+                        release.publish(BASE)
         self.gh.assert_not_called()
