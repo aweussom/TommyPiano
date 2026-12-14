@@ -7,7 +7,7 @@
   Windows &amp; macOS  ·  Standalone  ·  VST3  ·  CLAP  ·  Audio Unit
 </p>
 <p align="center">
-  <a href="#listen">Listen</a> &nbsp; / &nbsp;
+  <a href="https://cyrcule.github.io/ResonantGand/">Listening room</a> &nbsp; / &nbsp;
   <a href="#download">Download</a> &nbsp; / &nbsp;
   <a href="#workshop">Workshop</a> &nbsp; / &nbsp;
   <a href="docs/en/physics.md">Inside the piano</a> &nbsp; / &nbsp;
@@ -15,6 +15,8 @@
 </p>
 
 ## Listen
+
+[Play 18 original piano pieces](https://cyrcule.github.io/ResonantGand/) or [compare all 18 presets](https://cyrcule.github.io/ResonantGand/#compare/concert) on the same phrase. Follow the keys and pedals as the music plays. Download any performance as MP3 or MIDI, or open **Preset details** for the settings and Studio preset files.
 
 **One étude, three perspectives.** Start with the quiet opening. At **0:08** the bass steps forward and the right hand climbs an octave. At **0:16** listen for the last three notes hanging over the strings as the pedal comes up.
 
