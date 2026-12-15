@@ -312,7 +312,7 @@ int main(){
         [menu setSubmenu:sub forItem:item];[app setMainMenu:menu];
         auto session=std::make_unique<rg::Session>();delegate->session=session.get();
         auto* window=[[NSWindow alloc]initWithContentRect:NSRect{{0,0},{rg::width,rg::height}} styleMask:7 backing:2 defer:NO];
-        [window setReleasedWhenClosed:NO];[window setTitle:@"Resonant Grand    /    Nefoxya 2026 v12 Public release"];
+        [window setReleasedWhenClosed:NO];[window setTitle:@"Resonant Grand    /    Nefoxya 2026 v12.1 Public release"];
         auto* view=rg::makeView(session->engine,session.get());
         [window setContentView:view];[window center];[window makeFirstResponder:view];
         [window makeKeyAndOrderFront:nil];[app activateIgnoringOtherApps:YES];

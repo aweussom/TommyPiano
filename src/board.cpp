@@ -17,6 +17,7 @@ static_assert(ports==model::ports && model::anchors[0]==17 && model::anchors[max
 constexpr int packs=4;
 // Live mode samples the same operator at a subset of the physical pins.
 constexpr int liveNotes[]={21,29,35,40,41,44,48,52,57,62,68,74,81,89,98,108};
+static_assert(std::size(liveNotes)==Board::livePins);
 double scatter(int i, int j) {
     const double n = std::sin(i*73.523 + j*19.177) * 43758.5453;
     return n - std::floor(n) - .5;
@@ -59,7 +60,10 @@ Board::Board(int fs,double treble,double farMix,bool compact,bool room,double bo
     };
     bodyMic*=1-farMix;
     travel.resize(std::size_t(std::lround(model::roomLag*fs)));
-    reflections.resize(std::size(model::roomOmega));
+    reflections.resize(room ? std::size(model::roomOmega) : 0);
+    // Keep only the selected ports in each reflection row. The compact
+    // bridge should not stream two full sets of HD coefficients per mode.
+    reflectionMap.resize(reflections.size()*2*active);
     for (std::size_t i=0;i<reflections.size();++i) {
         auto& m=reflections[i];
         const double r=std::exp(double(model::roomDecay[i])/fs);
@@ -68,9 +72,10 @@ Board::Board(int fs,double treble,double farMix,bool compact,bool room,double bo
         m.s=float(r*std::sin(t));
         m.l=float(blend(model::roomPickup[0][i],model::roomPickup[2][i]));
         m.r=float(blend(model::roomPickup[1][i],model::roomPickup[3][i]));
+        auto* row=reflectionMap.data()+2*active*i;
         for (int k=0;k<active;++k) {
-            m.real[k]=model::roomReal[i][src[k]];
-            m.imag[k]=model::roomImag[i][src[k]];
+            row[k]=model::roomReal[i][src[k]];
+            row[k+active]=model::roomImag[i][src[k]];
         }
     }
     for (int j=0;j<model::count;++j) {
@@ -175,14 +180,18 @@ Bridge Board::port(int i,float mix,double g2,double fs) const {
     return b;
 }
 
-float Board::exchange(const Bridge& b, float force) noexcept {
+float Board::exchange(const Bridge& b,float force,float& impulseOut) noexcept {
     // Exact rotation between g.x and phi.v. Update the port projections
     // immediately, then apply their accumulated impulses to the plate once.
     const float v = b.a*velocity[b.first] + b.b*velocity[b.first+1];
     const float j = b.xv*force + b.vv*v;
-    impulse[b.first] += b.a*j;
-    impulse[b.first+1] += b.b*j;
-    for (int k=0; k<active; ++k) velocity[k] += b.response[k]*j;
+    impulseOut=j;
+    constexpr int livePorts=int(std::size(liveNotes))+3;
+    if (active==livePorts) {
+        for (int k=0;k<livePorts;++k) velocity[k]+=b.response[k]*j;
+    } else {
+        for (int k=0;k<ports;++k) velocity[k]+=b.response[k]*j;
+    }
     return b.xx*force - b.xv*v;
 }
 
@@ -204,18 +213,24 @@ void Board::prepare() noexcept {
 }
 
 void Board::advance(int part,bool room) noexcept {
+    if (pins==maxPins) advanceBank<ports>(part,room);
+    else advanceBank<int(std::size(liveNotes))+3>(part,room);
+}
+
+template<int n>
+void Board::advanceBank(int part,bool room) noexcept {
     auto& out=result[part];
     const auto first=bank.size()/packs*part/partitions*packs;
     const auto last=bank.size()/packs*(part+1)/partitions*packs;
-    alignas(32) float sum[ports][lanes]{},l[lanes]{},r[lanes]{},f[lanes]{},s[lanes]{};
+    alignas(32) float sum[n][lanes]{},l[lanes]{},r[lanes]{},f[lanes]{},s[lanes]{};
     alignas(32) float hl[lanes]{},hr[lanes]{};
     // Advance four SIMD packs together. The independent accumulators
     // hide FMA latency. Within each projection keep the original summation
     // order, including for the velocities returned to the mechanical ports.
-    const auto* projection=map.data()+first*active;
+    const auto* projection=map.data()+first*n;
     for (std::size_t t=first;t<last;t+=packs) {
         alignas(32) float dv[packs][lanes]{};
-        for (int k=0;k<active;++k) {
+        for (int k=0;k<n;++k) {
             for (int j=0;j<packs;++j) {
 #if defined(__GNUC__) || defined(__clang__)
                 #pragma omp simd
@@ -240,7 +255,7 @@ void Board::advance(int part,bool room) noexcept {
                 m.x[i]=m.c[i]*x+m.s[i]*v;
             }
         }
-        for (int k=0;k<active;++k) {
+        for (int k=0;k<n;++k) {
 #if defined(__GNUC__) || defined(__clang__)
             #pragma omp simd
 #endif
@@ -250,7 +265,7 @@ void Board::advance(int part,bool room) noexcept {
                 sum[k][i]=v;
             }
         }
-        projection+=active*packs;
+        projection+=n*packs;
     }
     auto& tail=out.tail;
     tail={};
@@ -258,7 +273,7 @@ void Board::advance(int part,bool room) noexcept {
         tail[0]+=l[i]; tail[1]+=r[i];
         tail[2]+=f[i]; tail[3]+=s[i];
     }
-    for (int k=0;k<active;++k) {
+    for (int k=0;k<n;++k) {
         float s=0;
         for (int i=0;i<lanes;++i) s+=sum[k][i];
         out.velocity[k]=s;
@@ -270,13 +285,21 @@ void Board::advance(int part,bool room) noexcept {
         const auto end=reflections.size()*(part+1)/partitions;
         for (auto index=reflections.size()*part/partitions;index<end;++index) {
             auto& m=reflections[index];
+            // Specialize the GCC port loop without changing Clang's
+            // runtime-width reduction tree.
+#if defined(__GNUC__) && !defined(__clang__)
+            constexpr int width=n;
+#else
+            const int width=active;
+#endif
+            const auto* row=reflectionMap.data()+2*width*index;
             float x=m.x,y=m.y;
 #if defined(__GNUC__) || defined(__clang__)
             #pragma omp simd reduction(+:x,y)
 #endif
-            for (int k=0;k<active;++k) {
-                x+=impulse[k]*m.real[k];
-                y+=impulse[k]*m.imag[k];
+            for (int k=0;k<width;++k) {
+                x+=impulse[k]*row[k];
+                y+=impulse[k]*row[k+width];
             }
             q.l+=m.l*x; q.r+=m.r*x;
             m.x=m.c*x-m.s*y; m.y=m.s*x+m.c*y;
@@ -416,9 +439,7 @@ Stereo Room::step(Stereo direct,Stereo in,float mix) noexcept {
     for (int i=0;i<16;++i) {
         auto& p=paths[i];
         // Slow, sub-millisecond decorrelation only in the late field.
-        const double sine=p.phaseSin;
-        p.phaseSin=sine*p.stepCos+p.phaseCos*p.stepSin;
-        p.phaseCos=p.phaseCos*p.stepCos-sine*p.stepSin;
+        const double sine=p.rotate();
         const double offset=1+p.excursion*(1+sine);
         const auto jump=std::size_t(offset);
         auto k=p.pos+jump;
@@ -455,6 +476,17 @@ Stereo Room::step(Stereo direct,Stereo in,float mix) noexcept {
     // without increasing the gain around the feedback loop.
     const float late=.67f+1.12f*mix*mix*mix;
     return {direct.l+reflection*mix*(early.l+late*l),direct.r+reflection*mix*(early.r+late*r)};
+}
+
+void Room::advanceSilence(int frames) noexcept {
+    // All delay lines are empty. Preserve the modulation recurrence,
+    // including its rounding, until the first excitation.
+    pos=(pos+frames)&mask;
+    for (auto& d:diffusion) d.pos=(d.pos+frames)%d.line.size();
+    for (auto& p:paths) {
+        p.pos=(p.pos+frames)%p.line.size();
+        for (int i=0;i<frames;++i) p.rotate();
+    }
 }
 
 void Room::reset() noexcept {

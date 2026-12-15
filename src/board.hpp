@@ -14,12 +14,13 @@ Anchor geometry(int midi);
 struct Bridge {
     int first{};
     float a{}, b{};
-    Ports response{};
+    alignas(32) Ports response{};
     float xx{}, xv{}, vv{};
 };
 
 class Board {
     static constexpr int lanes=8;
+    template<int n> void advanceBank(int part,bool room) noexcept;
     Bridge port(int first,float mix,double g2,double fs) const;
     struct alignas(32) Bank {
         float x[lanes]{}, v[lanes]{}, c[lanes]{}, s[lanes]{};
@@ -29,9 +30,9 @@ class Board {
     };
     struct ReflectionMode {
         float c{},s{},x{},y{},l{},r{};
-        Ports real{},imag{};
     };
     std::vector<ReflectionMode> reflections;
+    std::vector<float> reflectionMap;
     std::vector<Stereo> travel;
     std::size_t next{};
     struct alignas(32) Projection { float phi[lanes]{}; };
@@ -46,23 +47,31 @@ class Board {
     Ports support{},cushion{},rail{};
     // Fixed partitions keep the order of every reduction independent of
     // how many workers own the partitions. Each writes separate cache lines.
-    struct alignas(64) Partial {
+    struct alignas(128) Partial {
         Ports velocity{};
         Flight::Signals tail{};
         Stereo hall{};
     };
 public:
-    Ports velocity{}, impulse{};
+    alignas(64) Ports velocity{}, impulse{};
     explicit Board(int rate,double treble,double farMix,bool compact,bool room,double bodyMic);
     Bridge bridge(int note, double g2, double rate) const;
     Bridge bearing(int note,double g2,double fs) const;
-    float exchange(const Bridge& b, float force) noexcept;
+    float exchange(const Bridge& b,float force,float& impulseOut) noexcept;
+    void apply(const Bridge& b,float j) noexcept {
+        impulse[b.first]+=b.a*j;
+        impulse[b.first+1]+=b.b*j;
+    }
     void knock(float momentum,int note=0) noexcept;
-    static constexpr int partitions=16;
+    static constexpr int livePins=16,partitions=16;
     void prepare() noexcept;
     void advance(int part,bool room) noexcept;
     Stereo finish(Stereo* outgoing,Stereo& reflected,Team& team) noexcept;
     Stereo microphone(Stereo pressure) noexcept;
+    void advanceSilence(int frames) noexcept {
+        flight.advanceSilence(frames);
+        if (!reflections.empty()) next=(next+frames)%travel.size();
+    }
     void reset() noexcept;
     double energy() const noexcept;
     double airEnergy() const noexcept;
@@ -78,6 +87,12 @@ class Room {
         float feedback{}, state{}, other{};
         double offset{};
         double phaseSin{}, phaseCos{1}, stepSin{}, stepCos{}, excursion{};
+        double rotate() noexcept {
+            const double sine=phaseSin;
+            phaseSin=sine*stepCos+phaseCos*stepSin;
+            phaseCos=phaseCos*stepCos-sine*stepSin;
+            return sine;
+        }
     };
     struct Diffuser {
         std::vector<float> line;
@@ -105,6 +120,7 @@ class Room {
 public:
     explicit Room(int rate,bool farMics,double roomTime=1.72);
     void reset() noexcept;
+    void advanceSilence(int frames) noexcept;
     Stereo step(Stereo direct,Stereo outgoing,float mix) noexcept;
 };
 } // namespace grand::detail

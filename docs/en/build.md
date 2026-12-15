@@ -80,13 +80,13 @@ The targets are `app`, `vst`, `clap` and `au`. To compile and package one target
 
 ## GitHub Actions
 
-[Release Resonant Grand](../../.github/workflows/release.yml) runs on pushes to `main`, pushes of version tags such as `v12.0.0` and manual runs from the Actions tab. The first push to `main` is enough to create a release. GitHub Actions must be enabled and the repository must allow the publishing job to write contents with `GITHUB_TOKEN`. No personal token or Apple certificate is needed.
+[Release Resonant Grand](../../.github/workflows/release.yml) runs on pushes to `main`, pushes of version tags such as `v12.1.0` and manual runs from the Actions tab. The first push to `main` is enough to create a release. GitHub Actions must be enabled and the repository must allow the publishing job to write contents with `GITHUB_TOKEN`. No personal token or Apple certificate is needed.
 
 1. Windows builds Studio, VST3, CLAP and the four macOS bundles. It runs the engine, acoustic, Studio and plug-in checks, verifies the packages and saves both ZIPs and `SHA256SUMS.txt` as the `distributions` artifact for 14 days.
 2. macOS checks the hashes, both architectures, property lists and ad hoc signatures on the unpacked files. Audio and MIDI playback on a Mac still need a separate test.
 3. Only the publishing job has write access. It checks both ZIPs again and creates a release with [English and Russian notes](../../.github/release.md). Change this template to edit the description. Links use the selected tag and exact source commit.
 
-The first release takes its version from `CMakeLists.txt`. A new commit with the same version gets a distinct tag such as `v12.0.0-build.0123456789ab`. Existing releases stay intact. The current head of `main` becomes **Latest**. A superseded main build or a manual run on another branch produces the artifact only. A pushed version tag must match the source version. Publishing an older tagged revision leaves **Latest** unchanged.
+The first release takes its version from `CMakeLists.txt`. A new commit with the same version gets a distinct tag such as `v12.1.0-build.0123456789ab`. Existing releases stay intact. The current head of `main` becomes **Latest**. A superseded main build or a manual run on another branch produces the artifact only. A pushed version tag must match the source version. Publishing an older tagged revision leaves **Latest** unchanged.
 
 To check the release logic locally without publishing, run the following from the root with Python 3.11 or newer. The last command requires the output of `plugins.archive`.
 

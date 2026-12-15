@@ -873,6 +873,31 @@ void silence() {
 }
 
 void parallelRender() {
+    {
+        grand::Settings s;
+        s.room=.8;
+        s.farMix=.29;
+        s.compactBridge=true;
+        s.partials=24;
+        grand::Piano idle(s),reference(s);
+        // An unrendered key force cancelled by CC123 enters the complete
+        // solver with zero initial motion. Compare the subsequent attack.
+        reference.keyForce(61,1);
+        for (auto* p:{&idle,&reference}) {
+            p->control(123,0);
+            p->control(66,127);
+            p->control(64,0);
+            require(Audio(*p,1411,127).rms()==0,"Neutral controls generated audio");
+            p->control(121,0);
+            p->noteOn(44,100);
+        }
+        const Audio a(idle,7101,127),b(reference,7101,512);
+        require(a.l==b.l && a.r==b.r && a.rms()>0,"Controller pre-roll changed the attack");
+        idle.reset();
+        idle.control(121,0);
+        Audio silence(idle,s.sampleRate/2+17);
+        require(!idle.activeKeys() && silence.rms()==0,"Empty scale did not retire");
+    }
     for (int n:{0,9}) {
         grand::Settings s;
         s.threads=n;

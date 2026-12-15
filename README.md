@@ -14,6 +14,12 @@
   <a href="README.ru.md" lang="ru">Русский</a>
 </p>
 
+## CPU usage in v12.1 and what’s coming in v13
+
+I’ve received several reports of high CPU usage, especially on macOS. [Version 12.1](#download) should help, particularly when playing live with the plug-in window open. The piano uses the same physical model and sound settings.
+
+For **v13**, I’m reworking some of the maths behind the simulation. My goal is to bring CPU usage down to a fraction of what it is today. You may hear a slight change in tone or feel a difference in how the piano responds to your playing.
+
 ## Listen
 
 [Play 18 original piano pieces](https://cyrcule.github.io/ResonantGand/) or [compare all 18 presets](https://cyrcule.github.io/ResonantGand/#compare/concert) on the same phrase. Follow the keys and pedals as the music plays. Download any performance as MP3 or MIDI, or open **Preset details** for the settings and Studio preset files.
@@ -112,4 +118,4 @@ After the console build, `play.cmd` opens the live MIDI player. See [building, t
 
 [Studio guide](docs/en/studio.md) · [Build and releases](docs/en/build.md) · [Third-party notices](THIRD_PARTY.md) · [Русский](README.ru.md)
 
-© Nefoxya 2026 v12 Public release
+© Nefoxya 2026 v12.1 Public release

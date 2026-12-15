@@ -480,7 +480,7 @@ void Studio::overlay(Canvas& c){
         c.text(tr(L"Перетащите MIDI в окно. Для глиссандо ведите мышь по клавишам.",L"Drop a MIDI file onto the window. Drag across the keys for a glissando."),x+36,y+513,712,48,16,muted);
         divider(c,x+35,y+578,x+w-35);
         c.text(L"Resonant Grand",x+35,y+586,250,57,20,paper,0,2,L"Georgia");
-        c.text(L"© Nefoxya 2026 v12 Public release",x+270,y+586,w-305,57,16,gold,2);
+        c.text(L"© Nefoxya 2026 v12.1 Public release",x+270,y+586,w-305,57,16,gold,2);
     }
     if(popup){
         auto r=popupBox;

@@ -24,6 +24,15 @@ struct Canvas {
     virtual void image(float x,float y,float w,float h)=0;
     virtual ~Canvas()=default;
 };
+// Values visible to an open plugin editor. Read on the UI thread only.
+struct DisplayState {
+    Values controls{};
+    std::array<int,92> notes{};
+    std::uint64_t hammer{};
+    int rate{},left{},right{};
+    bool problem{};
+    bool operator==(const DisplayState&) const = default;
+};
 struct Panel {
     Engine& e;
     Standalone* player=nullptr;
@@ -34,6 +43,7 @@ struct Panel {
     void applyVoicing(const grand::Voicing& old,const grand::Voicing& v);
     Panel(Engine& engine,Standalone* app=nullptr):e(engine),player(app){}
     ~Panel(){up();}
+    DisplayState displayState() const;
     void draw(Canvas& c);
     void down(float x,float y);
     void move(float x,float y);

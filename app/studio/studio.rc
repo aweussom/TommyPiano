@@ -1,8 +1,8 @@
 #include <winver.h>
 1 ICON "grand.ico"
 1 VERSIONINFO
-FILEVERSION 12,0,0,0
-PRODUCTVERSION 12,0,0,0
+FILEVERSION 12,1,0,0
+PRODUCTVERSION 12,1,0,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -11,13 +11,13 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "Nefoxya\0"
-            VALUE "FileDescription", L"Resonant Grand - \x00A9 Nefoxya 2026 v12 Public release\0"
-            VALUE "LegalCopyright", L"\x00A9 Nefoxya 2026 v12 Public release\0"
-            VALUE "FileVersion", "12.0\0"
+            VALUE "FileDescription", L"Resonant Grand - \x00A9 Nefoxya 2026 v12.1 Public release\0"
+            VALUE "LegalCopyright", L"\x00A9 Nefoxya 2026 v12.1 Public release\0"
+            VALUE "FileVersion", "12.1.0\0"
             VALUE "InternalName", "grand_studio\0"
             VALUE "OriginalFilename", "Resonant Grand.exe\0"
             VALUE "ProductName", "Resonant Grand\0"
-            VALUE "ProductVersion", "v12 Public release\0"
+            VALUE "ProductVersion", "12.1.0\0"
         END
     END
     BLOCK "VarFileInfo"

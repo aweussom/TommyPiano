@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <thread>
 #if defined(__SSE2__) || defined(_M_X64)
 #include <xmmintrin.h>
@@ -8,31 +9,35 @@
 
 namespace grand::detail {
 
-// One persistent team per offline instrument. Only the caller publishes
-// commands. It waits for all results before publishing the next sample.
-// Sleep across buffers, spin only during a live block of dependent steps.
+// One persistent team per instrument. The caller publishes one generation
+// at a time. A delayed worker must never touch a past generation's closure.
 class Team {
-    static constexpr unsigned work=0, park=1, quit=2;
-    struct alignas(64) Worker {
-        std::atomic<unsigned> done{0};
+    using Ticket=std::uint64_t;
+    static constexpr Ticket work=0, park=1, quit=2;
+    static constexpr Ticket running=1, finished=2;
+    struct alignas(128) Worker {
+        std::atomic<Ticket> ticket{finished};
         std::thread thread;
     };
     std::array<Worker,7> workers{};
-    alignas(64) std::atomic<unsigned> command{0};
-    alignas(64) unsigned generation=0;
+    alignas(128) std::atomic<Ticket> command{park};
+    const void* context{};
+    void (*invoke)(const void*,int) noexcept {};
+    alignas(128) Ticket generation=0;
     int spawned=0;
     bool sleeping=true;
 
     static void pause() noexcept {
 #if defined(__SSE2__) || defined(_M_X64)
         _mm_pause();
+#elif defined(__aarch64__)
+        // CPU hint only. Yielding the OS thread in this loop can cause
+        // a scheduler handoff for every sample of an audio block.
+        __asm__ volatile("yield");
 #else
-        std::this_thread::yield();
+        std::atomic_signal_fence(std::memory_order_seq_cst);
 #endif
     }
-
-    const void* context{};
-    void (*invoke)(const void*,int) noexcept {};
 
     // Enter exactly the same compiled kernel on the caller and workers.
     // Inlining it into two different loops can change vectorisation and
@@ -48,34 +53,35 @@ class Team {
         (*static_cast<const Task*>(ptr))(index);
     }
 
+    void tryRun(int i,Ticket id) noexcept {
+        auto& ticket=workers[i].ticket;
+        Ticket expected=id-4+finished;
+        if (ticket.compare_exchange_strong(expected,id+running,std::memory_order_relaxed,
+                                          std::memory_order_relaxed)) {
+            invoke(context,i+1);
+            ticket.store(id+finished,std::memory_order_release);
+        }
+    }
+
     void run(int index) noexcept {
 #if defined(__SSE2__) || defined(_M_X64)
         _mm_setcsr(_mm_getcsr() | 0x8040u);
 #endif
-        unsigned seen=0;
+        Ticket seen=park;
         for (;;) {
-            command.wait(seen,std::memory_order_acquire);
-            for (;;) {
-                const unsigned next=command.load(std::memory_order_acquire);
-                if (next==seen) { pause(); continue; }
-                seen=next;
-                if ((seen&3)==quit) return;
-                if ((seen&3)==work) invoke(context,index+1);
-                workers[index].done.store(seen,std::memory_order_release);
-                if ((seen&3)==park) break;
-            }
+            if ((seen&3)==park) command.wait(seen,std::memory_order_acquire);
+            const Ticket next=command.load(std::memory_order_acquire);
+            if (next==seen) { pause(); continue; }
+            seen=next;
+            if ((seen&3)==quit) return;
+            if ((seen&3)==work) tryRun(index,seen);
         }
     }
 
-    void publish(unsigned op) noexcept {
-        generation=(generation&~3u)+4+op;
-        command.store(generation,std::memory_order_release);
+    void publish(Ticket op) noexcept {
+        command.store(generation+op,std::memory_order_release);
         if (sleeping) command.notify_all();
         sleeping=(op==park);
-    }
-    void joinStep() noexcept {
-        for (int i=0;i<spawned;++i)
-            while (workers[i].done.load(std::memory_order_acquire)!=generation) pause();
     }
 
 public:
@@ -87,20 +93,22 @@ public:
     }
     template<class Task>
     void compute(const Task& task) noexcept {
-        if (spawned) {
-            // The caller holds the closure until all workers acknowledge.
-            context=&task;
-            invoke=&execute<Task>;
-            publish(work);
-        }
+        if (!spawned) { execute<Task>(&task,0); return; }
+        context=&task;
+        invoke=&execute<Task>;
+        generation+=4;
+        publish(work);
         execute<Task>(&task,0);
-        if (spawned) joinStep();
+        // If a helper has not woken up, do its work here. All claimants
+        // use the same kernel and partition index, including FFT scratch.
+        for (int i=0;i<spawned;++i)
+            if (workers[i].ticket.load(std::memory_order_relaxed)==generation-4+finished)
+                tryRun(i,generation);
+        for (int i=0;i<spawned;++i)
+            while (workers[i].ticket.load(std::memory_order_acquire)!=generation+finished) pause();
     }
     void rest() noexcept {
-        if (!sleeping) {
-            publish(park);
-            joinStep();
-        }
+        if (!sleeping) publish(park);
     }
     ~Team() {
         if (spawned) publish(quit);

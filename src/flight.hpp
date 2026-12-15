@@ -15,6 +15,12 @@ public:
     Flight(int inputs,int outputs,int sampleRate,int delay);
     void setKernel(int receiver,int input,const float* samples);
     Signals step(const float* forces,const Signals& tails,Team* team=nullptr) noexcept;
+    // With empty delay lines, retain the exact FFT block boundary.
+    void advanceSilence(int n) noexcept {
+        next=(next+n)%delay;
+        write=(write+(cursor+n)/hop)%parts;
+        cursor=(cursor+n)%hop;
+    }
     void reset() noexcept;
 
 private:

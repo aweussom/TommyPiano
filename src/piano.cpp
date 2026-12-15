@@ -1,6 +1,7 @@
 #include "grand/piano.hpp"
 #include "board.hpp"
 #include "team.hpp"
+#include "wire_simd.hpp"
 
 #include <algorithm>
 #include <array>
@@ -110,11 +111,12 @@ struct String {
     float lateralScale{}, feltVelocity{};
     double compliance[patches][patches]{};
     int padGroups{};
-    float padX[padModes]{},padV[padModes]{},padNorm{};
-    struct Axial {
-        float c{},s{},invAngle{},bridge{},x{},v{},load{};
-    } axial[axialLimit];
-    float slope[slopes]{},kick[slopes]{},strain{};
+    alignas(32) float padX[padModes]{},padV[padModes]{},padNorm{};
+    struct alignas(16) Axial {
+        float c[axialLimit]{},s[axialLimit]{},invAngle[axialLimit]{},bridge[axialLimit]{};
+        float x[axialLimit]{},v[axialLimit]{},load[axialLimit]{};
+    } axial;
+    alignas(32) float slope[slopes]{},kick[slopes]{},strain{};
 };
 // A rigid coordinate and two damped bending coordinates at the head.
 // eta is the modal inverse mass at the crown relative to the rigid
@@ -184,6 +186,7 @@ struct Key {
     float compression{}, follower{}, target{};
     float feltArea{}, seatRate{};
     float step{},padTravel{},padDrag{},returnRate{},feltStep{},feltMid{};
+    float loadScale{},seatScale{};
     float action{}, actionLow{}, rustle{}, keyImpulse{};
     float reaction{}, rail{}, flex{}, transfer{}, railPole{};
     std::uint32_t random{};
@@ -269,6 +272,8 @@ void Key::setup(int note, const Settings& settings, const Board& board) {
     // 47% of travel. Use the same lifted position for key and pedal.
     const double bassPad=std::clamp((65.-note)/36.,0.,1.);
     returnRate=float(-std::expm1(-(111.-48.*bassPad)*v.factor(ReturnSpeed)/fs));
+    loadScale=4.f/padTravel;
+    seatScale=1.72f/padTravel;
     // The local contact is immediate, but the remaining felt footprint
     // seats progressively under load. A common block spans each unison.
     const double settle=settings.damperTime*(1.+.65*bassPad);
@@ -403,14 +408,15 @@ void Key::setup(int note, const Settings& settings, const Board& board) {
         for (int i=0;i<axialLimit;++i) {
             const double f=(i+1)*longitudinal;
             if (f>maxHz) break;
-            auto& m=wire.axial[wire.na++];
+            auto& m=wire.axial;
+            ++wire.na;
             ++info.modes;
             const double angle=2*pi*f/fs,r=std::exp(-(10+.0035*f)/fs);
-            m.c=float(r*std::cos(angle));
-            m.s=float(r*std::sin(angle));
-            m.invAngle=float(1/angle);
-            m.bridge=float((i%2 ? -1 : 1)*.014*std::sqrt(coupling*2*p.ea/p.length));
-            g2+=m.bridge*m.bridge;
+            m.c[i]=float(r*std::cos(angle));
+            m.s[i]=float(r*std::sin(angle));
+            m.invAngle[i]=float(1/angle);
+            m.bridge[i]=float((i%2 ? -1 : 1)*.014*std::sqrt(coupling*2*p.ea/p.length));
+            g2+=m.bridge[i]*m.bridge[i];
         }
     }
     port=board.bridge(note,g2,fs);
@@ -435,7 +441,8 @@ void Key::clear() noexcept {
     for (int j=0;j<info.strings;++j) {
         for (int q=0;q<patches;++q) relaxed[j*patches+q]=0;
         strings[j].strain=strings[j].feltVelocity=0;
-        for (auto& m:strings[j].axial) m.x=m.v=m.load=0;
+        auto& m=strings[j].axial;
+        for (int i=0;i<axialLimit;++i) m.x[i]=m.v[i]=m.load[i]=0;
     }
     random=std::uint32_t(midi)*231547U;
     for (auto& m: modes) {
@@ -547,6 +554,10 @@ void Key::impact(double h, double* gap, double* freeGap, double* impulses) noexc
         for (int iter=0;iter<10;++iter) {
             double derivative[contacts], forceSum=0;
             for (int j=0;j<n;++j) {
+                if (d[j]<=0 || k[j]==0) {
+                    f[j]=derivative[j]=0;
+                    continue;
+                }
                 const double z=feltPower(d[j]);
                 const double t=d[j]*densification;
                 const double lag=(d[j]-relaxed[j])*memory;
@@ -654,17 +665,54 @@ float Key::stressProjection(String& wire,float dx) noexcept {
     for (int plane=0;plane<2;++plane) {
         auto* s=storage[plane]+lanes;
         const float scale=plane ? wire.lateralScale : 1.f;
-        for (int j=0;j<groups;++j) for (int i=0;i<lanes;++i) {
-            const int t=j*lanes+i;
-            s[t]=scale*wire.slope[t]*planes[plane][j].x[i];
+#if defined(GRAND_WIRE_SIMD) && defined(__aarch64__)
+        using namespace detail::wire;
+        for (int i=0;i<size;i+=width) {
+            const auto v=load<Pack>(planes[plane][i/lanes].x+i%lanes);
+            store(s+i,scale*load<Pack>(wire.slope+i)*v);
         }
+#else
+        for (int j=0;j<groups;++j) {
+#if defined(__GNUC__) || defined(__clang__)
+            #pragma omp simd
+#endif
+            for (int i=0;i<lanes;++i) {
+                const int t=j*lanes+i;
+                s[t]=scale*wire.slope[t]*planes[plane][j].x[i];
+            }
+        }
+#endif
         s[-1]=0;
         for (int a=2;a<=axialLimit;++a) s[-a]=s[a-2];
         std::fill_n(s+size,axialLimit,0.f);
     }
+#ifdef GRAND_WIRE_SIMD
+    detail::wire::Four products{};
+    for (int plane=0;plane<2;++plane)
+        products=detail::wire::correlate<size>(storage[plane]+lanes,products);
+    // A single vector holds all axial oscillators on the wire. Unused
+    // lanes have zero bridge, rotation and inverse angle, hence no kick.
+    static_assert(axialLimit==4);
+    using namespace detail::wire;
+    auto& m=wire.axial;
+    const auto h=beta*products;
+    const auto bridge=load<Four>(m.bridge);
+    const auto x=load<Four>(m.x)+dx*bridge+(h-load<Four>(m.load));
+    const auto v=load<Four>(m.v);
+    const auto c=load<Four>(m.c),sn=load<Four>(m.s);
+    const auto xn=c*x+sn*v;
+    const auto vn=c*v-sn*x;
+    store(m.load,h);
+    store(m.x,xn);
+    store(m.v,vn);
+    store(stress,(v-vn)*load<Four>(m.invAngle)*beta);
+    float sum=0;
+    for (int i=0;i<axialLimit;++i) sum=__builtin_fmaf(bridge[i],xn[i],sum);
+#else
     float sum=0;
     auto solve=[&](int a) {
-        auto& m=wire.axial[a-1];
+        auto& m=wire.axial;
+        const int index=a-1;
         float product=0;
         for (int plane=0;plane<2;++plane) {
             auto* s=storage[plane]+lanes;
@@ -675,21 +723,30 @@ float Key::stressProjection(String& wire,float dx) noexcept {
             for (int i=1;i<a;++i) product+=.5f*s[i-1]*s[a-i-1];
         }
         const float h=beta*product;
-        const float x=m.x+dx*m.bridge+(h-m.load);
-        const float v=m.v;
-        m.load=h;
-        m.x=m.c*x+m.s*v;
-        m.v=m.c*v-m.s*x;
-        stress[a-1]=(v-m.v)*m.invAngle*beta;
-        sum+=m.bridge*m.x;
+        const float x=m.x[index]+dx*m.bridge[index]+(h-m.load[index]);
+        const float v=m.v[index];
+        m.load[index]=h;
+        m.x[index]=m.c[index]*x+m.s[index]*v;
+        m.v[index]=m.c[index]*v-m.s[index]*x;
+        stress[index]=(v-m.v[index])*m.invAngle[index]*beta;
+        sum+=m.bridge[index]*m.x[index];
     };
-    static_assert(axialLimit==4);
     solve(1);
     if (wire.na>1) solve(2);
     if (wire.na>2) solve(3);
     if (wire.na>3) solve(4);
+#endif
     for (int plane=0;plane<2;++plane) {
         auto* s=storage[plane]+lanes;
+#ifdef GRAND_WIRE_SIMD
+        for (int i=0;i<size;i+=width) {
+            auto* v=planes[plane][i/lanes].v+i%lanes;
+            Pack gradient{};
+            for (int a=1;a<=axialLimit;++a)
+                gradient+=stress[a-1]*(load<Pack>(s+i+a)+load<Pack>(s+i-a));
+            store(v,load<Pack>(v)-gradient*load<Pack>(wire.kick+i));
+        }
+#else
         for (int j=0;j<groups;++j) {
 #if defined(__GNUC__) || defined(__clang__)
             #pragma omp simd
@@ -701,6 +758,7 @@ float Key::stressProjection(String& wire,float dx) noexcept {
                 planes[plane][j].v[i]-=gradient*wire.kick[t];
             }
         }
+#endif
     }
     return sum;
 }
@@ -716,6 +774,22 @@ float Key::dampWire(String& w,float dx,float df) noexcept {
     float x=0,v=0;
     for (int j=0;j<w.padGroups;++j) {
         auto& m=a[j];
+#if defined(GRAND_WIRE_SIMD) && defined(__aarch64__)
+        // Keep Clang's two sequential FMA chains per group. Only the
+        // eight independent bridge displacements run in parallel.
+        using namespace detail::wire;
+        float px=0,pv=0;
+        for (int i=0;i<lanes;i+=width) {
+            const auto displacement=load<Pack>(m.x+i)+dx*load<Pack>(m.bridge+i)+df*load<Pack>(m.bearing+i);
+            for (int r=0;r<width;++r) {
+                const int t=j*lanes+i+r;
+                px+=w.padX[t]*displacement[r];
+                pv+=w.padV[t]*m.v[i+r];
+            }
+        }
+        x+=px;
+        v+=pv;
+#else
 #if defined(__GNUC__) || defined(__clang__)
         #pragma omp simd reduction(+:x,v)
 #endif
@@ -724,6 +798,7 @@ float Key::dampWire(String& w,float dx,float df) noexcept {
             x+=w.padX[t]*(m.x[i]+dx*m.bridge[i]+df*m.bearing[i]);
             v+=w.padV[t]*m.v[i];
         }
+#endif
     }
     const float depth=std::max(0.f,preload+x+.5f*step*v);
     // Linear pressure near a closed pad, vanishing force on separation.
@@ -731,8 +806,8 @@ float Key::dampWire(String& w,float dx,float df) noexcept {
     // viscous part alone cannot add energy even at large contact loads.
     // A vibrating string can still brush a raised or half-lifted pad.
     // The gap contribution to the force is independent of static seating.
-    const float load=std::min(1.f,depth*(4.f/padTravel));
-    const float brush=std::min(load,std::max(0.f,depth-seat)*(4.f/padTravel));
+    const float load=std::min(1.f,depth*loadScale);
+    const float brush=std::min(load,std::max(0.f,depth-seat)*loadScale);
     const float area=brush+(load-brush)*(.61f+.39f*feltArea);
     // Using sqrt(load) in both directions of the relaxation branch keeps
     // its stored energy independent of the instantaneous contact area.
@@ -752,7 +827,7 @@ float Key::dampWire(String& w,float dx,float df) noexcept {
     }
     // Local contact resolves low modes. The rest of the pad dissipates
     // energy over its width in both polarizations.
-    return std::min(1.f,seat*(1.72f/padTravel)*feltArea+.28f*area);
+    return std::min(1.f,seat*seatScale*feltArea+.28f*area);
 }
 
 template<bool hitting>
@@ -811,6 +886,10 @@ void Key::propagate(Force& result,float dx,float df,double dt,int part) noexcept
             alignas(32) float extension[lanes]{};
             float impulse[patches];
             for (int q=0;q<patches;++q) impulse[q]=float(impulses[j*patches+q]);
+            // With a separated hammer, the free step already produced
+            // the complete state. Only the last substep needs projections.
+            if (part+1<contactSteps && impulse[0]==0 && impulse[1]==0 && impulse[2]==0)
+                continue;
             for (int t=wire.begin;t<wire.end;++t) {
                 auto& m=modes[t];
                 auto& h=contact[t];
@@ -879,9 +958,14 @@ struct Piano::Impl {
     int cc64{};
     float sustain{}, soft{}, liftRate, noiseRate;
     bool sostenuto{};
+    // Only a known zero mechanical state qualifies. Never infer this
+    // from the output level, the pedal position or a key count.
+    bool pristine=true;
     double dt;
     struct Drive { float dx,df; bool contact; };
     std::array<Drive,last-first+1> drive{};
+    std::array<float,last-first+1> frontKick{};
+    std::array<int,last-first+1> strikes{};
     // Group returned forces so the serial exchange does not have to
     // fetch a pair of writable cache lines per key from the other cores.
     alignas(64) std::array<Force,last-first+1> forces{};
@@ -906,7 +990,7 @@ struct Piano::Impl {
             int work=int(k.modes.size());
             for (int j=0;j<k.info.strings;++j) {
                 const auto& w=k.strings[j];
-                work+=3+w.padGroups+(w.na ? 5+2*w.na : 0);
+                work+=2+w.padGroups+(w.na ? 6+(w.ns+7)/8 : 0);
             }
             prefix[n+1]=prefix[n]+work;
             ++n;
@@ -920,10 +1004,31 @@ struct Piano::Impl {
         team.start(s.threads);
     }
 
+    void damper(Key& k) noexcept {
+        if (k.compression!=k.target || k.follower!=k.target) {
+            const float rate=k.target>k.compression ? k.returnRate : liftRate;
+            k.follower+=rate*(k.target-k.follower);
+            k.compression+=rate*(k.follower-k.compression);
+            if (std::abs(k.target-k.compression)<.0001f && std::abs(k.target-k.follower)<.0001f)
+                k.compression=k.follower=k.target;
+            if (k.compression==0) for (auto& wire:k.strings) wire.feltVelocity=0;
+        }
+        // Once the damper lifts, immediately respect the smaller
+        // footprint. On return the contact region grows under load.
+        const float patch=std::max(0.f,(k.compression-.47f)/.53f);
+        if (k.feltArea!=patch) {
+            k.feltArea=patch<=k.feltArea ? patch : k.feltArea+k.seatRate*(patch-k.feltArea);
+            if (patch-k.feltArea<.0002f) k.feltArea=patch;
+        }
+    }
+
     void advance(int index) noexcept {
         for (int i=split[index];i<split[index+1];++i) {
             const auto& d=drive[i];
-            if (!d.contact) running[i]->propagate<false>(forces[i],d.dx,d.df,dt);
+            if (!d.contact) {
+                damper(*running[i]);
+                running[i]->propagate<false>(forces[i],d.dx,d.df,dt);
+            }
         }
         const int end=Board::partitions*(index+1)/settings.threads;
         for (int p=Board::partitions*index/settings.threads;p<end;++p)
@@ -935,6 +1040,7 @@ struct Piano::Impl {
     }
 
     void update() noexcept {
+        if (sustain!=0) pristine=false;
         quiet=count=0;
         for (auto& k:keys) {
             if (!valid(k.midi)) continue;
@@ -959,43 +1065,105 @@ struct Piano::Impl {
         // Keep controller positions. The next event wakes the whole scale.
         for (int i=0;i<count;++i) running[i]->clear();
         count=0;
+        pristine=true;
         forces={};
         board.reset();
         room.reset();
         if (distant) distant->reset();
     }
 
+    void impact(int i) noexcept {
+        auto& k=*running[i];
+        damper(k);
+        for (int part=0;part<k.contactSteps;++part)
+            k.propagate<true>(forces[i],drive[i].dx,drive[i].df,dt,part);
+    }
+
+#ifdef GRAND_WIRE_SIMD
+    // Each group of adjacent keys projects onto the same
+    // two bridge pins. Keep that pair in registers through the group.
+    // The three rail velocities are needed between the two rotations.
+    // The board overwrites all velocity projections in finish().
+    int compactExchange() noexcept {
+        constexpr int pins=Board::livePins;
+        int hits=0;
+        auto& v=board.velocity;
+        float rail0=v[pins],rail1=v[pins+1],rail2=v[pins+2];
+        int i=0;
+        while (i<count) {
+            const int pin=running[i]->port.first;
+            float x=v[pin], y=v[pin+1];
+            do {
+                auto& k=*running[i];
+                if (k.lever.active) k.moveKey(dt,sustain,soft);
+                const auto& b=k.port;
+                const auto& f=k.front;
+                const float a=forces[i].bridge*k.transmission;
+                const float u=__builtin_fmaf(b.a,x,b.b*y);
+                const float j=__builtin_fmaf(b.xv,a,b.vv*u);
+                const float dx=__builtin_fmaf(-k.localCompliance,forces[i].bridge,
+                                               __builtin_fmaf(b.xx,a,-b.xv*u));
+                board.apply(b,j);
+                rail0+=b.response[pins]*j;
+                rail1+=b.response[pins+1]*j;
+                rail2+=b.response[pins+2]*j;
+                const float g=__builtin_fmaf(k.shared,dx,forces[i].bearing);
+                const float w=f.first==pins ? __builtin_fmaf(f.a,rail0,f.b*rail1)
+                                           : __builtin_fmaf(f.a,rail1,f.b*rail2);
+                const float t=__builtin_fmaf(f.xv,g,f.vv*w);
+                const float df=__builtin_fmaf(f.xx,g,-f.xv*w);
+                frontKick[i]=t;
+                rail0+=f.response[pins]*t;
+                rail1+=f.response[pins+1]*t;
+                rail2+=f.response[pins+2]*t;
+                x+=b.response[pin]*j; y+=b.response[pin+1]*j;
+                x+=f.response[pin]*t; y+=f.response[pin+1]*t;
+                // Keep the remaining pins up to date for the next group.
+                #pragma omp simd
+                for (int p=0;p<pins;++p) {
+                    v[p]+=b.response[p]*j;
+                    v[p]+=f.response[p]*t;
+                }
+                drive[i]={dx,df,k.hammer.inFlight};
+                if (k.hammer.inFlight) strikes[hits++]=i;
+                ++i;
+            } while (i<count && running[i]->port.first==pin);
+        }
+        return hits;
+    }
+#endif
+
     Stereo step() noexcept {
+        int hits=0;
+#ifdef GRAND_WIRE_SIMD
+        if (settings.compactBridge) hits=compactExchange();
+        else
+#endif
         for (int i=0;i<count;++i) {
             auto& k=*running[i];
             if (k.lever.active) k.moveKey(dt,sustain,soft);
-            if (k.compression!=k.target || k.follower!=k.target) {
-                const float rate=k.target>k.compression ? k.returnRate : liftRate;
-                k.follower+=rate*(k.target-k.follower);
-                k.compression+=rate*(k.follower-k.compression);
-                if (std::abs(k.target-k.compression)<.0001f && std::abs(k.target-k.follower)<.0001f)
-                    k.compression=k.follower=k.target;
-                if (k.compression==0) for (auto& wire:k.strings) wire.feltVelocity=0;
-            }
-            // Once the damper lifts, immediately respect the smaller
-            // footprint. On return the contact region grows under load.
-            const float patch=std::max(0.f,(k.compression-.47f)/.53f);
-            if (k.feltArea!=patch) {
-                k.feltArea=patch<=k.feltArea ? patch : k.feltArea+k.seatRate*(patch-k.feltArea);
-                if (patch-k.feltArea<.0002f) k.feltArea=patch;
-            }
-            const float dx=board.exchange(k.port,forces[i].bridge*k.transmission)-k.localCompliance*forces[i].bridge;
+            float j;
+            const float dx=board.exchange(k.port,forces[i].bridge*k.transmission,j)-k.localCompliance*forces[i].bridge;
+            board.apply(k.port,j);
             // Project the changed string coordinate onto the second
             // bearing before its exchange. This preserves the work of
             // each rotation even when the end projections overlap.
-            const float df=board.exchange(k.front,forces[i].bearing+k.shared*dx);
-            // Contacts can excite the action rail in this very sample.
-            // Free strings only return forces for the next exchange.
+            const float df=board.exchange(k.front,forces[i].bearing+k.shared*dx,frontKick[i]);
             drive[i]={dx,df,k.hammer.inFlight};
-            if (k.hammer.inFlight) {
-                for (int part=0;part<k.contactSteps;++part)
-                    k.propagate<true>(forces[i],dx,df,dt,part);
-            }
+            if (k.hammer.inFlight) strikes[hits++]=i;
+        }
+        // Once the bridge has supplied both displacements, each hammer is
+        // independent until it returns its reaction to the action rail.
+        if (hits==1) impact(strikes[0]);
+        else if (hits>1) team.compute([this,hits](int worker) {
+            for (int n=worker;n<hits;n+=settings.threads) impact(strikes[n]);
+        });
+        // The three front bearings are disjoint from the bridge pins.
+        // Accumulate their impulses, rail loads and friction in the original
+        // key order, even when several hammers hit within the same sample.
+        for (int i=0;i<count;++i) {
+            auto& k=*running[i];
+            board.apply(k.front,frontKick[i]);
             if (k.knockDelay>0) --k.knockDelay;
             if (k.keyImpulse!=0 && !k.knockDelay) {
                 board.knock(float(settings.mechanics)*k.keyImpulse,k.midi);
@@ -1056,6 +1224,7 @@ void Piano::noteOn(int midi, int velocity) noexcept {
     auto& k=p.keys[midi-first];
     k.lever={};
     const double speed=.188+5.06*std::pow(p.settings.voicing.value(Velocity,std::min(velocity,127))/127.,p.settings.touch);
+    p.pristine=false;
     k.strike(speed,p.soft,.00022);
     p.update();
 }
@@ -1076,6 +1245,7 @@ void Piano::keyForce(int midi,double newtons) noexcept {
     if (newtons<=0) return noteOff(midi);
     auto& p=*impl_;
     auto& k=p.keys[midi-first];
+    p.pristine=false;
     k.lever.newtons=std::min(newtons,18.);
     if (!k.lever.active) {
         k.lever.active=true;
@@ -1132,9 +1302,25 @@ void Piano::render(float* left, float* right, std::size_t frames) noexcept {
     _mm_setcsr(saved | 0x8040u); // flush-to-zero and denormals-are-zero
 #endif
     std::size_t i=0;
-    for (;i<frames && p.count;++i) {
-        const auto s=p.step();
-        left[i]=s.l; right[i]=s.r;
+    // Hosts can send neutral CC64/66/121/123 repeatedly before a note.
+    // The full scale remains exactly at rest, but its clocks still run.
+    if (p.pristine && p.count) {
+        const int timeout=p.settings.sampleRate/2;
+        const int n=int(std::min(frames,std::size_t(timeout-p.quiet)));
+        p.quiet+=n;
+        if (p.quiet==timeout) p.retireTail();
+        else {
+            p.board.advanceSilence(n);
+            if (p.settings.room>0) {
+                p.room.advanceSilence(n);
+                if (p.distant) p.distant->advanceSilence(n);
+            }
+        }
+    } else {
+        for (;i<frames && p.count;++i) {
+            const auto s=p.step();
+            left[i]=s.l; right[i]=s.r;
+        }
     }
     p.team.rest();
     if (i<frames) {
@@ -1148,6 +1334,7 @@ void Piano::render(float* left, float* right, std::size_t frames) noexcept {
 void Piano::reset() noexcept {
     auto& p=*impl_;
     p.count=p.quiet=0;
+    p.pristine=true;
     p.forces={};
     p.cc64=0;p.soft=p.sustain=0; p.sostenuto=false;
     p.board.reset();
@@ -1174,8 +1361,8 @@ double Piano::stringEnergy(int midi) const noexcept {
     for (int j=0;j<key.info.strings;++j) {
         const auto& w=key.strings[j];
         for (int i=0;i<w.na;++i) {
-            const auto& m=w.axial[i];
-            sum+=m.x*m.x+m.v*m.v;
+            const auto& m=w.axial;
+            sum+=m.x[i]*m.x[i]+m.v[i]*m.v[i];
         }
         combined+=w.strain;
         sum+=.5*std::pow(w.strain/key.beta,2)/key.axialSeries;

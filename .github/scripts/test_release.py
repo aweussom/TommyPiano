@@ -82,6 +82,17 @@ class ReleaseTests(unittest.TestCase):
                 self.assertTrue(Path(mp3).is_file())
                 self.assertTrue(Path(mp3).with_suffix(".svg").is_file())
 
+    def test_mac_versions_must_match_the_release(self):
+        info = {"CFBundleVersion": "12.1.0", "CFBundleShortVersionString": "12.1.0",
+                "AudioComponents": [{"version": 0x0C0100}]}
+        release.check_bundle_version("component", info, "v12.1.0")
+        for key in ("CFBundleVersion", "CFBundleShortVersionString"):
+            with self.assertRaisesRegex(ValueError, key):
+                release.check_bundle_version("app", {**info, key: "12.0.0"}, "v12.1.0")
+        info["AudioComponents"][0]["version"] = 0x0C0000
+        with self.assertRaisesRegex(ValueError, "Audio Unit"):
+            release.check_bundle_version("component", info, "v12.1.0")
+
     def test_another_commit_keeps_version_tag(self):
         self.tags[BASE] = "1" * 40
         release.publish(BASE)

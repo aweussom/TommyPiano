@@ -51,6 +51,7 @@ struct Drawing:Canvas {
 @public
     std::shared_ptr<rg::Engine>* owner;
     rg::Panel* panel;
+    rg::DisplayState lastFrame;
     NSImage* plate;
     NSTimer* timer;
     bool held[128],pedal;
@@ -67,7 +68,10 @@ struct Drawing:Canvas {
     panel->up();
 }
 -(void)refresh:(id)sender{
-    if(![[self window]isKeyWindow]&&panel&&panel->player)[self clearKeys];
+    if(!panel)return;
+    if(panel->player){
+        if(![[self window]isKeyWindow])[self clearKeys];
+    }else if(panel->displayState()==lastFrame)return;
     [self setNeedsDisplay:YES];
 }
 -(void)viewDidMoveToWindow{
@@ -81,6 +85,9 @@ struct Drawing:Canvas {
 }
 -(void)drawRect:(NSRect)dirty{
     if(!panel)return;
+    // Take the snapshot before drawing so changes during drawing still
+    // cause a subsequent refresh. Mouse edits also invalidate directly.
+    if(!panel->player)lastFrame=panel->displayState();
     @autoreleasepool {try{rg::Drawing drawing;drawing.img=plate;panel->draw(drawing);}catch(...){}}
 }
 -(void)mouseDown:(NSEvent*)e{
@@ -95,7 +102,10 @@ struct Drawing:Canvas {
 -(void)mouseUp:(NSEvent*)e{panel->up();[self setNeedsDisplay:YES];}
 -(void)scrollWheel:(NSEvent*)e{
     NSPoint pos=[self convertPoint:[e locationInWindow] fromView:nil];
-    if([e scrollingDeltaY])panel->scroll(pos.x,pos.y,[e scrollingDeltaY]>0?1:-1);
+    if([e scrollingDeltaY]){
+        panel->scroll(pos.x,pos.y,[e scrollingDeltaY]>0?1:-1);
+        [self setNeedsDisplay:YES];
+    }
 }
 -(BOOL)handle:(NSEvent*)e down:(BOOL)down{
     if(!panel->player||([e modifierFlags]&(1<<20)))return NO;

@@ -42,12 +42,12 @@ def make_bundle(kind):
     (contents/'MacOS').mkdir(exist_ok=True)
     info=dict(CFBundleName=NAME,CFBundleDisplayName=NAME,CFBundleExecutable=NAME,CFBundleInfoDictionaryVersion='6.0',
         CFBundlePackageType='APPL' if kind=='app' else 'BNDL',CFBundleIdentifier='com.nefoxya.resonantgrand.'+kind,
-        CFBundleVersion='12.0.0',CFBundleShortVersionString='12.0.0',LSMinimumSystemVersion='13.0',
-        NSHumanReadableCopyright='© Nefoxya 2026 v12 Public release',CFBundleDevelopmentRegion='en',
+        CFBundleVersion='12.1.0',CFBundleShortVersionString='12.1.0',LSMinimumSystemVersion='13.0',
+        NSHumanReadableCopyright='© Nefoxya 2026 v12.1 Public release',CFBundleDevelopmentRegion='en',
         CFBundleLocalizations=['en','ru'],NSHighResolutionCapable=True)
     if kind=='au':
         info['AudioComponents']=[dict(name='Nefoxya: Resonant Grand',description='Resonant Grand',
-            manufacturer='Nfox',type='aumu',subtype='RGrd',version=12<<16,factoryFunction='ResonantGrandFactory',
+            manufacturer='Nfox',type='aumu',subtype='RGrd',version=(12<<16)|(1<<8),factoryFunction='ResonantGrandFactory',
             sandboxSafe=True,tags=['Piano','Synthesizer'])]
     if kind=='app':
         info['NSPrincipalClass']='NSApplication'

@@ -12,7 +12,7 @@ constexpr auto api=CLAP_WINDOW_API_COCOA;
 static const char* features[]={CLAP_PLUGIN_FEATURE_INSTRUMENT,CLAP_PLUGIN_FEATURE_SYNTHESIZER,
     CLAP_PLUGIN_FEATURE_STEREO,nullptr};
 const clap_plugin_descriptor_t desc={CLAP_VERSION,"com.nefoxya.resonant-grand",product,vendor,
-    "","","",version,"Acoustic grand piano · Nefoxya 2026 v12 Public release",features};
+    "","","",version,"Acoustic grand piano · Nefoxya 2026 v12.1 Public release",features};
 
 struct Instrument:EditSink {
     clap_plugin_t pub{};

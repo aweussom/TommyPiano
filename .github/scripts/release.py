@@ -52,14 +52,23 @@ def verify_files(folder, base):
     return [*names, CHECKSUMS]
 
 
+def check_bundle_version(suffix, info, base):
+    for key in ("CFBundleVersion", "CFBundleShortVersionString"):
+        if info[key] != base[1:]:
+            raise ValueError(f"{suffix} {key} differs from {base}")
+    if suffix == "component":
+        major, minor, patch = map(int, base[1:].split("."))
+        if info["AudioComponents"][0]["version"] != (major << 16 | minor << 8 | patch):
+            raise ValueError(f"Audio Unit version differs from {base}")
+
+
 def stage(base):
     folder = Path("release") / base.split(".")[0]
     files = verify_files(folder, base)
     with zipfile.ZipFile(folder / files[1]) as mac:
         for suffix in ("app", "component", "clap", "vst3"):
             info = plistlib.loads(mac.read(f"Resonant Grand.{suffix}/Contents/Info.plist"))
-            if info["CFBundleShortVersionString"] != base[1:]:
-                raise ValueError(f"{suffix} version differs from {base}")
+            check_bundle_version(suffix, info, base)
     ASSETS.mkdir(exist_ok=True)
     for name in files:
         shutil.copyfile(folder / name, ASSETS / name)

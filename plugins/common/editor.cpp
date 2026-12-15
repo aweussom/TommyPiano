@@ -20,10 +20,24 @@ int keyAt(float x,float y,int low){
     for(int k=low;k<=108;++k)if(!dark(k)&&std::abs(keyX(k,low)-x)<=w*.5f)return k;
     return -1;
 }
+int meterSegments(float v){
+    return std::clamp(int(std::ceil(28+13*std::log10(std::max(.0001f,v)))),0,28);
+}
 int controlAt(int tab,float x,float y){
     if(x<500||x>=998||y<123||y>=370)return -1;
     return groups[tab][int((x-500)/166)+(y<245?0:3)];
 }
+}
+DisplayState Panel::displayState() const {
+    DisplayState state;
+    state.controls=e.snapshot();
+    for (int k=17;k<=108;++k) state.notes[k-17]=e.keys[k];
+    if (workshop.open) state.hammer=e.meter.reading;
+    state.rate=int(e.rate.load()+.5);
+    state.left=meterSegments(e.peakL);
+    state.right=meterSegments(e.peakR);
+    state.problem=e.problem;
+    return state;
 }
 void Panel::draw(Canvas& c){
     bool en=e.get(Language)>0;
@@ -84,10 +98,10 @@ void Panel::draw(Canvas& c){
     c.box(508,400,209,5,border,2);float gain=float(params[Level].norm(e.get(Level)));
     c.box(508,400,209*gain,5,gold,2);c.box(502+209*gain,396,13,13,paper,6);
     for(int j=0;j<2;++j){
-        float v=j?e.peakR.load():e.peakL.load();
+        const int lit=meterSegments(j?e.peakR.load():e.peakL.load());
         c.text(j?L"R":L"L",753,387+15*j,17,15,11,dim);
         for(int k=0;k<28;++k)c.box(774+k*7.5f,391+15*j,6,7,
-            (28+13*std::log10(std::max(.0001f,v))>k)?(k>25?0xfff38665:green):border);
+            (lit>k)?(k>25?0xfff38665:green):border);
     }
     if(workshop.open){
         struct Local {
@@ -115,7 +129,7 @@ void Panel::draw(Canvas& c){
         c.box(x-w*.34f,437,w*.68f,85,0xff0c0d0c,2);
         c.box(x-w*.29f,438,w*.58f,77,e.keys[k]?gold:0xff303230,2);
     }
-    c.text(L"© Nefoxya 2026 v12 Public release",17,579,355,39,13,dim);
+    c.text(L"© Nefoxya 2026 v12.1 Public release",17,579,355,39,13,dim);
     c.text(e.problem?tr(L"Ошибка модели",L"Model error"):Str()+
         wide(qualityName[int(e.get(Quality))])+L"    /    "+std::to_wstring(int(e.rate.load()+.5))+L" Hz    /    CPU × "+std::to_wstring(int(e.get(Workers))),
         480,579,503,39,13,dim,2);

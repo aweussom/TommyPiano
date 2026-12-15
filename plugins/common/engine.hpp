@@ -7,7 +7,7 @@
 #include <string_view>
 
 namespace rg {
-constexpr char product[]="Resonant Grand",vendor[]="Nefoxya",version[]="12.0.0";
+constexpr char product[]="Resonant Grand",vendor[]="Nefoxya",version[]="12.1.0";
 enum Param {Preset,Level,Hardness,Touch,Bridge,Decay,Unison,Action,Far,Under,Room,Time,Treble,
     Dampers,Pitch,Stretch,Extended,Quality,Workers,Sustain,Sostenuto,Soft,Language,Bypass,VoicingBase,Count=VoicingBase+grand::AdjustmentCount};
 struct Parameter {
