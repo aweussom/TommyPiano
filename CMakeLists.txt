@@ -143,6 +143,18 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/preserve_output.py" $<TARGET_FILE:save_midi>)
     add_test(NAME preserve_wav COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/preserve_wav.py" $<TARGET_FILE:piano>)
+    if(WIN32)
+        add_executable(studio_export tests/studio_export.cpp app/studio/export.cpp app/studio/music.cpp)
+        target_include_directories(studio_export PRIVATE app/studio)
+        target_link_libraries(studio_export PRIVATE score)
+        if(MSVC)
+            target_compile_options(studio_export PRIVATE /utf-8)
+        elseif(MINGW)
+            target_link_options(studio_export PRIVATE -static)
+        endif()
+        add_test(NAME studio_export COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_export.py" $<TARGET_FILE:studio_export>)
+    endif()
     # Optional host-free benchmark of the shared plugin DSP and MIDI path.
     add_executable(realtime EXCLUDE_FROM_ALL tests/realtime.cpp
         plugins/common/engine.cpp app/studio/music.cpp)

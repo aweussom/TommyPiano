@@ -58,20 +58,14 @@ void Export::begin(Music music,Settings s,double speed,double tail,bool normaliz
             out<<"data";writeTag(out,length*6,4);
             // Keep the full signal in floating point until the gain is known.
             // A second pass over a local sidecar avoids a multi-GB allocation.
-#ifdef _WIN32
-            wchar_t exe[32768]{};
-            GetModuleFileNameW(nullptr,exe,32768);
-            auto scratchDir=fs::path(exe).parent_path()/L".tmp"/L"studio";
-            if(normalize)fs::create_directories(scratchDir);
-            auto floatPath=scratchDir/(L"rg-"+stamp+L".pcm");
-#else
-            // A signed application bundle can be read-only. Keep scratch data beside the chosen WAV.
-            auto floatPath=path.parent_path()/(".rg-"+stamp+".pcm");
-#endif
-            if(fs::exists(floatPath))throw std::runtime_error("Temporary path in use");
-            PendingFile scratch{floatPath};
+            // The installation directory may be read-only. Use the WAV's directory.
+            auto floatPath=temp;
+            floatPath+=".pcm";
+            PendingFile scratch{};
             std::fstream samples;
             if(normalize){
+                if(fs::exists(floatPath))throw std::runtime_error("Temporary path in use");
+                scratch.name=floatPath;
                 samples.exceptions(std::ios::failbit|std::ios::badbit);
                 samples.open(floatPath,std::ios::binary|std::ios::in|std::ios::out|std::ios::trunc);
             }
