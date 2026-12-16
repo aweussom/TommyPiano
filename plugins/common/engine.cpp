@@ -1,4 +1,6 @@
 #include "common/engine.hpp"
+#include <locale>
+#include <sstream>
 
 namespace rg {
 void format(int i,float v,char* out,size_t n){
@@ -17,8 +19,15 @@ bool parse(int i,const char* text,double& value){
             if(!std::strcmp(text,label)){value=v;return true;}
         }
     }
-    char* end=nullptr;double x=std::strtod(text,&end);
-    if(end==text||!std::isfinite(x))return false;
+    // Host text may use a decimal comma. Never change the host's locale.
+    std::string number(text);
+    std::replace(number.begin(),number.end(),',','.');
+    std::istringstream input(number);
+    input.imbue(std::locale::classic());
+    double x;
+    if(!(input>>x)||!std::isfinite(x))return false;
+    input>>std::ws;
+    if(!input.eof())return false;
     value=params[i].clean(x);return true;
 }
 Engine::Engine(){
