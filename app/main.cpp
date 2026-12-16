@@ -147,11 +147,13 @@ void writeSong(const score::Song& song, grand::Settings s,double tail,const char
     if (path.extension()!=".wav" && path.extension()!=".WAV")
         throw std::invalid_argument("Expected a .wav output path");
     grand::Piano piano(s);
-    // Optional offline mastering keeps the original floating-point output
-    // until the peak is known. Quantize once, with one gain for both channels.
-    std::vector<float> master;
-    if (peakDb<0) master.resize(std::size_t(length)*2);
     output::PendingOutput pending(path);
+    // Spool floats until the peak is known. Keep only one block in memory.
+    std::fstream master;
+    if (peakDb<0) {
+        master.exceptions(std::ios::failbit|std::ios::badbit);
+        master.open(pending.scratch(),std::ios::binary|std::ios::in|std::ios::out|std::ios::trunc);
+    }
     std::ofstream out(pending.path(),std::ios::binary);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"RIFF"; put(out,36+6*length,4);
@@ -161,6 +163,7 @@ void writeSong(const score::Song& song, grand::Settings s,double tail,const char
     std::size_t next=0;
     constexpr int block=512;
     float left[block],right[block],peak=0;
+    float samples[block*2];
     char data[block*6];
     auto encode=[](char*& dest, double scaled) {
         auto v=std::uint32_t(std::lround(scaled));
@@ -182,14 +185,15 @@ void writeSong(const score::Song& song, grand::Settings s,double tail,const char
         const int n=int(std::min<Frame>(block,limit-pos));
         piano.render(left,right,n);
         char* dest=data;
-        auto index=std::size_t(pos)*2;
+        int index=0;
         for (int i=0;i<n;++i) for (float a:{left[i],right[i]}) {
             if (!std::isfinite(a)) throw std::runtime_error("Non-finite audio");
             peak=std::max(peak,std::abs(a));
-            if (peakDb<0) master[index++]=a;
+            if (peakDb<0) samples[index++]=a;
             else encode(dest,8388607.f*a);
         }
-        if (peakDb==0) out.write(data,6*n);
+        if (peakDb<0) master.write(reinterpret_cast<const char*>(samples),index*sizeof(float));
+        else out.write(data,6*n);
         pos+=n;
         if (peakDb<0 && pos>=progress) {
             std::cout<<file<<" | "<<pos/s.sampleRate<<" / "<<length/s.sampleRate<<" s"<<std::endl;
@@ -200,12 +204,15 @@ void writeSong(const score::Song& song, grand::Settings s,double tail,const char
         const double scale=peak>0 ? std::pow(10.,peakDb/20)/peak : 1;
         std::cout<<"Input peak "<<20*std::log10(peak)<<" dBFS, constant gain "
                  <<20*std::log10(scale)<<" dB\n";
-        for (std::size_t i=0;i<master.size();) {
+        master.seekg(0);
+        for (Frame pos=0;pos<length;pos+=block) {
+            const int count=2*int(std::min<Frame>(block,length-pos));
+            master.read(reinterpret_cast<char*>(samples),count*sizeof(float));
             char* dest=data;
-            const auto end=std::min(i+2*block,master.size());
-            while (i<end) encode(dest,8388607.*master[i++]*scale);
+            for (int i=0;i<count;++i) encode(dest,8388607.*samples[i]*scale);
             out.write(data,dest-data);
         }
+        master.close();
         peak=float(peak*scale);
     }
     out.close();

@@ -22,9 +22,11 @@ public:
     PendingOutput(const PendingOutput&)=delete;
     PendingOutput& operator=(const PendingOutput&)=delete;
     fs::path path()const{return directory/"output.part";}
+    fs::path scratch()const{return directory/"samples.pcm";}
     void publish(){fs::rename(path(),destination);}
     ~PendingOutput(){
         std::error_code ec;
+        fs::remove(scratch(),ec);
         fs::remove(path(),ec);
         fs::remove(directory,ec);
     }

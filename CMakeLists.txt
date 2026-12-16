@@ -159,6 +159,17 @@ if(BUILD_TESTING)
         add_test(NAME unicode_paths COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/unicode_paths.py" $<TARGET_FILE:piano>)
     endif()
+    add_executable(normalization_limit app/main.cpp tests/normalization_limit.cpp)
+    target_link_libraries(normalization_limit PRIVATE score)
+    if(WIN32)
+        target_sources(normalization_limit PRIVATE app/live.cpp)
+        target_link_libraries(normalization_limit PRIVATE winmm)
+        if(MINGW)
+            target_link_options(normalization_limit PRIVATE -municode -static)
+        endif()
+    endif()
+    add_test(NAME normalization_limit COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/normalize.py" $<TARGET_FILE:normalization_limit>)
     # Optional host-free benchmark of the shared plugin DSP and MIDI path.
     add_executable(realtime EXCLUDE_FROM_ALL tests/realtime.cpp
         plugins/common/engine.cpp app/studio/music.cpp)
