@@ -72,7 +72,7 @@ if(WIN32)
     endif()
     target_link_libraries(piano PRIVATE winmm)
     if(MINGW)
-        target_link_options(piano PRIVATE -static $<$<CONFIG:Release>:-s>)
+        target_link_options(piano PRIVATE -municode -static $<$<CONFIG:Release>:-s>)
     endif()
 endif()
 
@@ -154,6 +154,10 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME studio_export COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_export.py" $<TARGET_FILE:studio_export>)
+    endif()
+    if(WIN32)
+        add_test(NAME unicode_paths COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/unicode_paths.py" $<TARGET_FILE:piano>)
     endif()
     # Optional host-free benchmark of the shared plugin DSP and MIDI path.
     add_executable(realtime EXCLUDE_FROM_ALL tests/realtime.cpp

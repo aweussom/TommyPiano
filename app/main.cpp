@@ -117,7 +117,15 @@ void options(grand::Settings& s,double& tail,int argc,char** argv,int start,doub
     }
 }
 
-score::Song load(const char* name,int rate) {
+std::filesystem::path filePath(const std::string& name) {
+#ifdef _WIN32
+    return std::u8string(name.begin(),name.end());
+#else
+    return name;
+#endif
+}
+
+score::Song load(const std::filesystem::path& name,int rate) {
     std::ifstream in(name,std::ios::binary|std::ios::ate);
     const auto length=in.tellg();
     if (length<0 || length>64*1024*1024) throw std::runtime_error("Cannot open MIDI file or larger than 64 MiB");
@@ -135,14 +143,15 @@ void writeSong(const score::Song& song, grand::Settings s,double tail,const char
     const Frame length=song.end + Frame(std::llround(tail*s.sampleRate));
     if (length>(std::numeric_limits<std::uint32_t>::max()-36)/6)
         throw std::runtime_error("Audio exceeds 4 GiB WAV limit");
-    if (std::filesystem::path(file).extension()!=".wav" && std::filesystem::path(file).extension()!=".WAV")
+    const auto path=filePath(file);
+    if (path.extension()!=".wav" && path.extension()!=".WAV")
         throw std::invalid_argument("Expected a .wav output path");
     grand::Piano piano(s);
     // Optional offline mastering keeps the original floating-point output
     // until the peak is known. Quantize once, with one gain for both channels.
     std::vector<float> master;
     if (peakDb<0) master.resize(std::size_t(length)*2);
-    output::PendingOutput pending(file);
+    output::PendingOutput pending(path);
     std::ofstream out(pending.path(),std::ios::binary);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"RIFF"; put(out,36+6*length,4);
@@ -289,7 +298,20 @@ void bench(grand::Settings s) {
 }
 } // namespace
 
+#ifdef _WIN32
+int wmain(int argc,wchar_t** native) try {
+    // The narrow Windows entry point loses characters outside the system code page.
+    std::vector<std::string> args(argc);
+    std::vector<char*> pointers(argc+1);
+    auto argv=pointers.data();
+    for(int i=0;i<argc;++i){
+        const auto utf8=std::filesystem::path(native[i]).u8string();
+        args[i].assign(utf8.begin(),utf8.end());
+        argv[i]=args[i].data();
+    }
+#else
 int main(int argc,char** argv) try {
+#endif
     std::cout<<std::fixed<<std::setprecision(3);
     std::string op=argc>1 ? argv[1] : "--help";
     grand::Settings settings;
@@ -330,9 +352,10 @@ int main(int argc,char** argv) try {
     else if (op=="inspect") inspect(settings,integer(argv[2],settings.extendedBass?17:21,108),integer(argv[3],1,127));
     else if (op=="demo") writeSong(score::demo(rate),settings,tail,argv[2]);
     else if (op=="render") {
-        if (std::filesystem::exists(argv[3]) && std::filesystem::equivalent(argv[2],argv[3]))
+        const auto input=filePath(argv[2]),output=filePath(argv[3]);
+        if (std::filesystem::exists(output) && std::filesystem::equivalent(input,output))
             throw std::invalid_argument("Input and output must be different");
-        writeSong(load(argv[2],rate),settings,tail,argv[3],peakDb);
+        writeSong(load(input,rate),settings,tail,argv[3],peakDb);
     } else if (op=="note" || op=="press") {
         const double duration=number(argv[4]);
         if (duration<.001 || duration>600) throw std::invalid_argument("Note duration must be 0.001..600 s");
