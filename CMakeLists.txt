@@ -111,6 +111,17 @@ if(BUILD_TESTING)
         add_test(NAME grand_tests_${group} COMMAND grand_tests ${group})
     endforeach()
     set_tests_properties(grand_tests_parallel PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+    add_executable(clap_bypass tests/clap_bypass.cpp plugins/clap.cpp
+        plugins/common/engine.cpp app/studio/music.cpp)
+    target_compile_definitions(clap_bypass PRIVATE GRAND_BYPASS_TEST)
+    target_include_directories(clap_bypass PRIVATE plugins plugins/vendor app/studio)
+    target_link_libraries(clap_bypass PRIVATE score)
+    if(MSVC)
+        target_compile_options(clap_bypass PRIVATE /utf-8)
+    elseif(MINGW)
+        target_link_options(clap_bypass PRIVATE -static)
+    endif()
+    add_test(NAME clap_bypass COMMAND clap_bypass)
     # Optional host-free benchmark of the shared plugin DSP and MIDI path.
     add_executable(realtime EXCLUDE_FROM_ALL tests/realtime.cpp
         plugins/common/engine.cpp app/studio/music.cpp)

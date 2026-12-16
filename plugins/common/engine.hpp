@@ -142,6 +142,7 @@ private:
     std::atomic<unsigned> changed{};
     std::atomic<bool> quit{},responseDirty{};
     void syncResponse();
+    void syncBypass();
     std::atomic<Voice*> ready{},retired{};
     Voice* active=nullptr;
     std::thread worker;

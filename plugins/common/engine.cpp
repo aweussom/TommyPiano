@@ -194,8 +194,14 @@ void Engine::reset(){
     phase=targetHz;head=0;historyL.fill(0);historyR.fill(0);
     peakL=peakR=0;volume=get(Level)/.68f;
 }
+// Leaving or entering bypass resets the piano. Do it before the first event
+// that follows, so a note at the same offset is not cleared afterwards.
+void Engine::syncBypass(){
+    if(muted!=(get(Bypass)>0)){muted=!muted;reset();}
+}
 void Engine::midi(int status,int a,int b){
     if(a<0||a>127||b<0||b>127)return;
+    syncBypass();
     syncResponse();
     const int op=status&240;
     if(op==176){
@@ -230,7 +236,7 @@ void Engine::begin(){
         }
         if(offline)delete next;else retired.store(next);
     }
-    if(muted!=(get(Bypass)>0)){muted=!muted;reset();}
+    syncBypass();
     for(int k=0;k<128;++k){
         int v=keyboard[k];
         if(v!=previous[k]){previous[k]=v;midi(144,k,v);}
