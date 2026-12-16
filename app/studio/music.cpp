@@ -1,4 +1,5 @@
 #include "studio.hpp"
+#include "../pending_output.hpp"
 #include <cmath>
 #include <fstream>
 #include <stdexcept>
@@ -125,9 +126,11 @@ std::vector<unsigned char> midiFile(const score::Song& song){
 }
 void saveMidi(const fs::path& path,const Track& take){
     const auto b=take.original.empty()?midiFile(take.song):take.original;
-    std::ofstream out(path,std::ios::binary);
+    output::PendingOutput pending(path);
+    std::ofstream out(pending.path(),std::ios::binary);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out.write(reinterpret_cast<const char*>(b.data()),b.size());
     out.close();
+    pending.publish();
 }
 }

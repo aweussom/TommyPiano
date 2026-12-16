@@ -131,6 +131,16 @@ if(BUILD_TESTING)
         target_link_options(parameter_text PRIVATE -static)
     endif()
     add_test(NAME parameter_text COMMAND parameter_text)
+    add_executable(save_midi tests/save_midi.cpp app/studio/music.cpp)
+    target_include_directories(save_midi PRIVATE app/studio)
+    target_link_libraries(save_midi PRIVATE score)
+    if(MSVC)
+        target_compile_options(save_midi PRIVATE /utf-8)
+    elseif(MINGW)
+        target_link_options(save_midi PRIVATE -static)
+    endif()
+    add_test(NAME preserve_midi COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/preserve_output.py" $<TARGET_FILE:save_midi>)
     # Optional host-free benchmark of the shared plugin DSP and MIDI path.
     add_executable(realtime EXCLUDE_FROM_ALL tests/realtime.cpp
         plugins/common/engine.cpp app/studio/music.cpp)
