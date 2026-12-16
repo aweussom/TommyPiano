@@ -1,4 +1,5 @@
 #include "score.hpp"
+#include "pending_output.hpp"
 #include "grand/presets.hpp"
 #include <algorithm>
 #include <array>
@@ -141,7 +142,8 @@ void writeSong(const score::Song& song, grand::Settings s,double tail,const char
     // until the peak is known. Quantize once, with one gain for both channels.
     std::vector<float> master;
     if (peakDb<0) master.resize(std::size_t(length)*2);
-    std::ofstream out(file,std::ios::binary);
+    output::PendingOutput pending(file);
+    std::ofstream out(pending.path(),std::ios::binary);
     out.exceptions(std::ios::failbit|std::ios::badbit);
     out<<"RIFF"; put(out,36+6*length,4);
     out<<"WAVEfmt "; put(out,16,4); put(out,1,2); put(out,2,2);
@@ -198,6 +200,7 @@ void writeSong(const score::Song& song, grand::Settings s,double tail,const char
         peak=float(peak*scale);
     }
     out.close();
+    pending.publish();
     const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
     std::cout<<file<<" | "<<double(length)/s.sampleRate<<" s, "<<s.sampleRate<<" Hz stereo PCM24, peak "
              <<20*std::log10(peak)<<" dBFS | "<<elapsed<<" s render, "<<s.threads<<" CPU thread(s)\n";
