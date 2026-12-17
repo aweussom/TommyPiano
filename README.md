@@ -1,6 +1,6 @@
 # TommyGrand
 
-Acoustic pianos as one VST3 plug-in for Windows 11. GPL-3.0-or-later. Nothing to download, no account.
+Acoustic pianos and an electric grand as one VST3 instrument for Windows 11. GPL-3.0-or-later.
 
 - **Salamander Grand**, a Yamaha C5 sampled in full: 16 strengths, to the end of the ring, with pedal, half pedal, sostenuto, soft
   pedal and the ring of the undamped strings (**Sympathetic**; -100 % is off).
@@ -8,12 +8,27 @@ Acoustic pianos as one VST3 plug-in for Windows 11. GPL-3.0-or-later. Nothing to
 - **Upright Light**, the same Kawai with computed strings, so it can be detuned (honky-tonk) and softened (felt).
 - **Electric Grand CP80**, a Yamaha CP80 from its pickups: four strengths, blended by the touch.
 
-**Load, share of one core (Ryzen 9 5950X, 48 kHz, blocks of 256, 2026-12-17):** about 1 % in normal playing, 5 % in a storm of 500
-notes a second under the pedal.
+## Installing
+
+The plug-in is the folder `TommyGrand.vst3` (1.6 GB), with everything inside: no runtime, sample library or other file is needed.
+`build.ps1 <folder> -Install` copies it to `%LOCALAPPDATA%\Programs\Common\VST3`. For another PC, copy the whole folder to the same place there,
+not only the file of the same name inside it.
+
+## Playing
+
+Every control can be learned to a MIDI controller: right-click it. The panel has presets, reverb and an effect chain. CC11 is expression.
+
+**Factory presets (12), with their MIDI program numbers from 0:** 0 Salamander Grand, 1 Salamander Room, 2 Salamander Hall, 3 Salamander Soft, 4 Salamander Bright, 5 Upright Piano, 6 Upright Room, 7 Upright Honky-Tonk, 8 Upright Felt, 9 CP80, 10 CP80 Chorus, 11 CP80 Bright.
+
+A program change loads one only when the parameter **MIDI Program Change** is on. It is off from the start and is found in the host's parameter list.
+
+Load: about 1 % of one core in normal playing, 5 % in a storm of 500 notes a second under the pedal (Ryzen 9 5950X, 48 kHz, blocks of 256,
+2026-12-17).
 
 ## Building
 
-From `instruments/`, with what `common/README.md` lists:
+The folder belongs in `instruments/piano/`, beside `instruments/common`, which has the panel, the effects and the build script. From `instruments/`, with what
+`common/README.md` lists:
 
 ```
 pwsh -File common\build.ps1 piano\TommyGrand -Test
@@ -28,4 +43,6 @@ The recordings lie beside this folder. The first build makes each set into one f
 | `../UprightPianoKW` (32 MB) | freepats.zenvoid.org, 2022-02-21 | `upright.pack`, 128 MB |
 | `../GregSullivan.E-Pianos` (CP80: 11 MB) | `git clone https://github.com/sfzinstruments/GregSullivan.E-Pianos` | `cp80.pack`, 314 MB |
 
-`product/Product.cpp` is the panel and the presets. Credits: `CREDITS.md`.
+`product/Product.cpp` is the panel and the presets.
+
+Open work: `TODO.md`. Tried and dropped: `TODONT.md`. Credits: `CREDITS.md`.
