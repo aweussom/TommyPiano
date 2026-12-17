@@ -18,7 +18,7 @@ so there the nearest one plays alone.
 ## The modelled grand, and the light grands
 
 **Verdict: no** (the user, 2026-12-17). The modelled one took 40-70 % of real time on four cores and could not keep up on one (131 %), with
-AVX2 intrinsics; MSVC's own `omp simd` gave 300 %. The sampled grand takes 1 % and sounds better. Code and details: commit `d16bed0`.
+AVX2 intrinsics; MSVC's own `omp simd` gave 300 %. The sampled grand takes 1 % and sounds better. Code and details: commit `8bb5a35`.
 
 ## The upright's loops as the SFZ has them
 
