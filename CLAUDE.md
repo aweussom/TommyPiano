@@ -1,4 +1,7 @@
-# TommyGrand
+# TommyTiano
+
+It was TommyGrand until 2026-12-18. That name stays inside, as `Product::name`: projects keep their settings by it, and user
+presets lie in `Documents/TommyGrand/Presets`. The plug-in code `TmGr` stays too, so hosts know it as the same plug-in.
 
 Acoustic pianos on the shared shell. The name is provisional. The directions, the bar ("good enough") and the rules for all our
 instruments are in `../../elpiano/TommyTines/CLAUDE.md`; the shell's rules in `../../common/CLAUDE.md`.

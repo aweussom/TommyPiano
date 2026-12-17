@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# TommyGrand - VST3 for Windows 11. Build: pwsh -File ..\..\common\build.ps1 piano\TommyGrand
+# TommyTiano - VST3 for Windows 11. Build: pwsh -File ..\..\common\build.ps1 piano\TommyTiano
 cmake_minimum_required(VERSION 3.25)
-project(TommyGrand VERSION 0.1.0 LANGUAGES C CXX RC)
+project(TommyTiano VERSION 0.1.0 LANGUAGES C CXX RC)
 include(../../common/cmake/TommyInstrument.cmake)
 
 tommy_hybrid_engine(BANKS engine/banks/upright.bank)
@@ -32,13 +32,13 @@ add_dependencies(sampled salamander)
 
 add_library(engines INTERFACE)
 target_link_libraries(engines INTERFACE sampled hybrid)
-tommy_instrument(TommyGrand CODE TmGr ENGINE engines SOURCES product/Product.cpp)
+tommy_instrument(TommyTiano CODE TmGr ENGINE engines SOURCES product/Product.cpp)
 
 # hard links: the build folder holds the recordings once
 foreach(file IN LISTS packs)
   cmake_path(GET file FILENAME name)
-  add_custom_command(TARGET TommyGrand_VST3 POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources"
-    COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/${name}"
-    COMMAND ${CMAKE_COMMAND} -E create_hardlink "${file}" "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/${name}" VERBATIM)
+  add_custom_command(TARGET TommyTiano_VST3 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:TommyTiano_VST3>/../Resources"
+    COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE_DIR:TommyTiano_VST3>/../Resources/${name}"
+    COMMAND ${CMAKE_COMMAND} -E create_hardlink "${file}" "$<TARGET_FILE_DIR:TommyTiano_VST3>/../Resources/${name}" VERBATIM)
 endforeach()
