@@ -15,20 +15,10 @@ so there the nearest one plays alone.
 
 **Verdict: no.** 1.9 GB against 1.3. The recordings end near -100 dBFS, and each file is stored at full scale.
 
-## The modelled grand on one thread, or as the default
+## The modelled grand, and the light grands
 
-**Verdict: no.** 131 % of real time on one core of a Ryzen 9 5950X (2026-12-17), so it cannot keep up. Two threads 76 %, three 54-74 %,
-four 45-49 % on average. 16 partials instead of 24 gain little (122 %). No single hot spot: strings 30 %, board 28 %, the strings'
-tension 25 %, air 6 %.
-
-## Leaving the loops to MSVC's `omp simd`
-
-**Verdict: no.** 300 % of real time; the same loops written with AVX2 intrinsics 131 %.
-
-## Level through Resonant Grand's own gain
-
-**Verdict: no.** The modelled voices are about 10 dB below the sampled ones, but the engine's output stage saturates, so a higher gain
-would colour loud chords. The trim comes after it.
+**Verdict: no** (the user, 2026-12-17). The modelled one took 40-70 % of real time on four cores and could not keep up on one (131 %), with
+AVX2 intrinsics; MSVC's own `omp simd` gave 300 %. The sampled grand takes 1 % and sounds better. Code and details: commit `d16bed0`.
 
 ## The upright's loops as the SFZ has them
 
