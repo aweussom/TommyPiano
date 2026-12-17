@@ -1,195 +1,51 @@
-cmake_minimum_required(VERSION 3.20)
-project(ResonantGrand VERSION 12.1.0 LANGUAGES CXX)
-include(CTest)
-find_package(Threads REQUIRED)
-if(WIN32)
-    find_program(Python3_EXECUTABLE NAMES python python3 NAMES_PER_DIR REQUIRED)
-else()
-    find_program(Python3_EXECUTABLE NAMES python3 python NAMES_PER_DIR REQUIRED)
-endif()
-execute_process(COMMAND "${Python3_EXECUTABLE}" -B -c "import numpy"
-                RESULT_VARIABLE numpy_status ERROR_QUIET)
-if(NOT numpy_status EQUAL 0)
-    message(FATAL_ERROR "NumPy is required by model/solve.py. Install it for ${Python3_EXECUTABLE} or set -DPython3_EXECUTABLE=<path>.")
-endif()
-option(GRAND_NATIVE "Optimize for the local CPU (non-portable binary)" OFF)
+# SPDX-License-Identifier: GPL-3.0-or-later
+# TommyGrand - VST3 for Windows 11. Build: pwsh -File ..\..\common\build.ps1 piano\TommyGrand
+cmake_minimum_required(VERSION 3.25)
+project(TommyGrand VERSION 0.1.0 LANGUAGES C CXX RC)
+include(../../common/cmake/TommyInstrument.cmake)
 
-# Win64 guarantees 16-byte stack alignment. Keep GCC's aggregate copies within
-# that guarantee, including by-value Settings passed to worker threads.
-# AVX2 arithmetic in the audio engine remains enabled.
-if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 12)
-    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-mmove-max=128;-mstore-max=128>")
-endif()
+# the soundboard, rim and air modes, computed from the geometry once per build folder (about 40 s; Python with NumPy)
+find_package(Python3 REQUIRED COMPONENTS Interpreter NumPy)
+set(model "${CMAKE_CURRENT_BINARY_DIR}/generated")
+add_custom_command(OUTPUT "${model}/instrument_hd.inc"
+  COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/engine/grand/model/solve.py" --detailed --output-dir "${model}"
+  DEPENDS engine/grand/model/solve.py engine/grand/model/scale.csv COMMENT "Computing the soundboard" VERBATIM)
 
-option(GRAND_DETAILED "Higher spatial resolution and curved air cavity" OFF)
+add_library(grand STATIC engine/grand/src/piano.cpp engine/grand/src/board.cpp engine/grand/src/flight.cpp engine/grand_engine.cpp
+  "${model}/instrument_hd.inc")
+target_include_directories(grand PRIVATE engine "${model}")
+target_compile_definitions(grand PRIVATE GRAND_DETAILED=1) # the coarse table is silent at 44.1 kHz
+tommy_engine_options(grand)
+target_compile_options(grand PRIVATE /openmp:experimental) # "#pragma omp simd", as the upstream's GCC build has it
 
-set(model_dir "${CMAKE_CURRENT_BINARY_DIR}/generated")
-if(GRAND_DETAILED)
-    set(model_table "${model_dir}/instrument_hd.inc")
-    set(model_options --detailed)
-else()
-    set(model_table "${model_dir}/instrument.inc")
-    set(model_options "")
-endif()
-add_custom_command(
-    OUTPUT "${model_table}"
-    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/model/solve.py"
-            --output-dir "${model_dir}" ${model_options}
-    DEPENDS model/solve.py model/scale.csv
-    COMMENT "Computing coupled soundboard and air modes"
-    VERBATIM)
-add_custom_target(grand_model DEPENDS "${model_table}")
-add_library(grand STATIC src/piano.cpp src/board.cpp src/flight.cpp)
-add_dependencies(grand grand_model)
-target_include_directories(grand PRIVATE "${model_dir}")
-if(GRAND_DETAILED)
-    target_compile_definitions(grand PRIVATE GRAND_DETAILED=1)
-endif()
-target_link_libraries(grand PRIVATE Threads::Threads)
-target_include_directories(grand PUBLIC include)
-target_compile_features(grand PUBLIC cxx_std_20)
+tommy_hybrid_engine(BANKS engine/banks/splendid.bank engine/banks/salamander.bank engine/banks/upright.bank)
 
-add_library(score STATIC app/score.cpp)
-target_include_directories(score PUBLIC app)
-target_link_libraries(score PUBLIC grand)
-add_executable(piano app/main.cpp)
-target_link_libraries(piano PRIVATE score)
-if(WIN32)
-    target_sources(piano PRIVATE app/live.cpp)
-    enable_language(RC)
-    add_executable(grand_studio WIN32 EXCLUDE_FROM_ALL
-        app/studio/main.cpp app/studio/events.cpp app/studio/engine.cpp app/studio/export.cpp
-        app/studio/music.cpp app/studio/art.cpp app/studio/view.cpp app/studio/checks.cpp app/studio/studio.rc)
-    target_include_directories(grand_studio PRIVATE app/studio)
-    target_link_libraries(grand_studio PRIVATE score winmm gdiplus comdlg32 shell32)
-    target_compile_definitions(grand_studio PRIVATE UNICODE _UNICODE WINVER=0x0601 _WIN32_WINNT=0x0601)
-    set_target_properties(grand_studio PROPERTIES OUTPUT_NAME "Resonant Grand")
-    if(MINGW)
-        target_compile_options(grand_studio PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wpedantic>")
-        target_link_options(grand_studio PRIVATE -static $<$<CONFIG:Release>:-s>)
-    elseif(MSVC)
-        target_compile_options(grand_studio PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/utf-8;/W4>")
-    endif()
-    target_link_libraries(piano PRIVATE winmm)
-    if(MINGW)
-        target_link_options(piano PRIVATE -municode -static $<$<CONFIG:Release>:-s>)
-    endif()
-endif()
+# the Salamander Grand Piano (CC BY 3.0), made once into one file beside the plug-in's DLL (1.3 GB, half a minute; Python, ffmpeg)
+set(SALAMANDER "${CMAKE_CURRENT_SOURCE_DIR}/../SalamanderGrandPiano" CACHE PATH "github.com/sfzinstruments/SalamanderGrandPiano")
+set(pack "${CMAKE_CURRENT_BINARY_DIR}/salamander.pack")
+add_custom_command(OUTPUT "${pack}"
+  COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_salamander.py" "${SALAMANDER}" "${pack}"
+  DEPENDS tools/make_salamander.py COMMENT "Making salamander.pack" VERBATIM)
+# the Upright Piano KW (CC0), the same way
+set(UPRIGHT "${CMAKE_CURRENT_SOURCE_DIR}/../UprightPianoKW" CACHE PATH "freepats.zenvoid.org/Piano/acoustic-grand-piano.html")
+set(upright "${CMAKE_CURRENT_BINARY_DIR}/upright.pack")
+add_custom_command(OUTPUT "${upright}"
+  COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_upright.py" "${UPRIGHT}" "${upright}"
+  DEPENDS tools/make_upright.py COMMENT "Making upright.pack" VERBATIM)
+add_custom_target(salamander DEPENDS "${pack}" "${upright}")
 
-if(MSVC)
-    target_compile_options(grand PRIVATE /W4 /fp:precise)
-    if(GRAND_NATIVE)
-        target_compile_options(grand PRIVATE /arch:AVX2)
-    endif()
-else()
-    foreach(target grand piano score)
-        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
-    endforeach()
-    if(GRAND_NATIVE)
-        target_compile_options(grand PRIVATE -march=native)
-    endif()
-    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-        target_compile_options(grand PRIVATE -fno-math-errno -fopenmp-simd)
-    endif()
-endif()
-if(BUILD_TESTING)
-    add_executable(grand_tests tests/test.cpp)
-    target_link_libraries(grand_tests PRIVATE score)
-    # Exercise the public C++ interface with the same vector ISA as the
-    # library, including aggregate argument handling in optimized callers.
-    if(GRAND_NATIVE)
-        if(MSVC)
-            target_compile_options(grand_tests PRIVATE /arch:AVX2)
-        else()
-            target_compile_options(grand_tests PRIVATE -march=native)
-        endif()
-    endif()
-    if(MINGW)
-        target_link_options(grand_tests PRIVATE -static $<$<CONFIG:Release>:-s>)
-    endif()
-    foreach(group strings pedals space treble system parallel workshop)
-        add_test(NAME grand_tests_${group} COMMAND grand_tests ${group})
-    endforeach()
-    set_tests_properties(grand_tests_parallel PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
-    add_executable(clap_bypass tests/clap_bypass.cpp plugins/clap.cpp
-        plugins/common/engine.cpp app/studio/music.cpp)
-    target_compile_definitions(clap_bypass PRIVATE GRAND_BYPASS_TEST)
-    target_include_directories(clap_bypass PRIVATE plugins plugins/vendor app/studio)
-    target_link_libraries(clap_bypass PRIVATE score)
-    if(MSVC)
-        target_compile_options(clap_bypass PRIVATE /utf-8)
-    elseif(MINGW)
-        target_link_options(clap_bypass PRIVATE -static)
-    endif()
-    add_test(NAME clap_bypass COMMAND clap_bypass)
-    add_executable(parameter_text tests/parameter_text.cpp plugins/common/engine.cpp app/studio/music.cpp)
-    target_include_directories(parameter_text PRIVATE plugins app/studio)
-    target_link_libraries(parameter_text PRIVATE score)
-    if(MSVC)
-        target_compile_options(parameter_text PRIVATE /utf-8)
-    elseif(MINGW)
-        target_link_options(parameter_text PRIVATE -static)
-    endif()
-    add_test(NAME parameter_text COMMAND parameter_text)
-    add_executable(save_midi tests/save_midi.cpp app/studio/music.cpp)
-    target_include_directories(save_midi PRIVATE app/studio)
-    target_link_libraries(save_midi PRIVATE score)
-    if(MSVC)
-        target_compile_options(save_midi PRIVATE /utf-8)
-    elseif(MINGW)
-        target_link_options(save_midi PRIVATE -static)
-    endif()
-    add_test(NAME preserve_midi COMMAND "${Python3_EXECUTABLE}" -B
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/preserve_output.py" $<TARGET_FILE:save_midi>)
-    add_test(NAME preserve_wav COMMAND "${Python3_EXECUTABLE}" -B
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/preserve_wav.py" $<TARGET_FILE:piano>)
-    if(WIN32)
-        add_executable(studio_export tests/studio_export.cpp app/studio/export.cpp app/studio/music.cpp)
-        target_include_directories(studio_export PRIVATE app/studio)
-        target_link_libraries(studio_export PRIVATE score)
-        if(MSVC)
-            target_compile_options(studio_export PRIVATE /utf-8)
-        elseif(MINGW)
-            target_link_options(studio_export PRIVATE -static)
-        endif()
-        add_test(NAME studio_export COMMAND "${Python3_EXECUTABLE}" -B
-            "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_export.py" $<TARGET_FILE:studio_export>)
-    endif()
-    if(WIN32)
-        add_test(NAME unicode_paths COMMAND "${Python3_EXECUTABLE}" -B
-            "${CMAKE_CURRENT_SOURCE_DIR}/tests/unicode_paths.py" $<TARGET_FILE:piano>)
-    endif()
-    add_executable(normalization_limit app/main.cpp tests/normalization_limit.cpp)
-    target_link_libraries(normalization_limit PRIVATE score)
-    if(WIN32)
-        target_sources(normalization_limit PRIVATE app/live.cpp)
-        target_link_libraries(normalization_limit PRIVATE winmm)
-        if(MINGW)
-            target_link_options(normalization_limit PRIVATE -municode -static)
-        endif()
-    endif()
-    add_test(NAME normalization_limit COMMAND "${Python3_EXECUTABLE}" -B
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/normalize.py" $<TARGET_FILE:normalization_limit>)
-    # Optional host-free benchmark of the shared plugin DSP and MIDI path.
-    add_executable(realtime EXCLUDE_FROM_ALL tests/realtime.cpp
-        plugins/common/engine.cpp app/studio/music.cpp)
-    target_include_directories(realtime PRIVATE plugins app/studio)
-    target_link_libraries(realtime PRIVATE score)
-    if(MINGW)
-        target_link_options(realtime PRIVATE -static)
-    endif()
-    add_executable(workshop_demo EXCLUDE_FROM_ALL tests/workshop_demo.cpp)
-    target_include_directories(workshop_demo PRIVATE app/studio)
-    target_link_libraries(workshop_demo PRIVATE score)
-    add_executable(acoustics EXCLUDE_FROM_ALL tests/acoustics.cpp)
-    target_link_libraries(acoustics PRIVATE grand)
-    if(MINGW)
-        target_link_options(workshop_demo PRIVATE -static)
-        target_link_options(acoustics PRIVATE -static)
-    endif()
-    add_test(NAME midi_to_wav COMMAND piano render "${CMAKE_CURRENT_SOURCE_DIR}/examples/touch.mid"
-             "${CMAKE_CURRENT_BINARY_DIR}/touch-test.wav" --rate 32000 --room 0 --partials 32 --compact-bridge 1)
-    add_test(NAME piano_voicing COMMAND "${CMAKE_COMMAND}"
-             "-DPIANO=$<TARGET_FILE:piano>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/voicing.cmake")
-    set_tests_properties(midi_to_wav PROPERTIES PASS_REGULAR_EXPRESSION "14.300 s, 32000 Hz stereo PCM24")
-endif()
+add_library(sampled STATIC engine/sampled_engine.cpp)
+tommy_engine_options(sampled)
+add_dependencies(sampled salamander)
+
+add_library(engines INTERFACE)
+target_link_libraries(engines INTERFACE sampled grand hybrid)
+tommy_instrument(TommyGrand CODE TmGr ENGINE engines SOURCES product/Product.cpp)
+
+# a hard link: the build folder holds the 1.3 GB once
+add_custom_command(TARGET TommyGrand_VST3 POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources"
+  COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/salamander.pack"
+  COMMAND ${CMAKE_COMMAND} -E create_hardlink "${pack}" "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/salamander.pack"
+  COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/upright.pack"
+  COMMAND ${CMAKE_COMMAND} -E create_hardlink "${upright}" "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/upright.pack" VERBATIM)
