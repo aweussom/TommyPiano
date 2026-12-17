@@ -22,7 +22,13 @@ AVX2 intrinsics; MSVC's own `omp simd` gave 300 %. The sampled grand takes 1 % a
 
 ## The upright's loops as the SFZ has them
 
-**Verdict: no.** The level of a loop is constant, so a held note would never end. `tools/make_upright.py` writes them out with the decay
+**Verdict: no.** The level of a loop is constant, so a held note would never end. `tools/make_pack.py` writes them out with the decay
 the note had before: C3 falls from -31 to -80 dB in ten seconds (2026-12-17).
+
+## The CP80 recordings as they end
+
+**Verdict: no.** They are cut 10 to 30 dB under the strike (A#1 after 5 to 10 s), so a held note would stop dead. `go_on` in
+`tools/make_pack.py` repeats the last second where it fits the waveform, weaker each time: A#1 falls 38 dB in 19 s, and the largest rise
+between two quarters of a second is 1.7 dB (2026-12-17).
 
 Build and shell: `../../common/TODONT.md`.

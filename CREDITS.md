@@ -12,5 +12,9 @@ Framework: [JUCE](https://juce.com) (AGPLv3). Font: [Inter](https://github.com/r
 FLAC edition by kinwie ([sfzinstruments](https://github.com/sfzinstruments/SalamanderGrandPiano)). Changed: cut, put in phase, levels
 and tuning smoothed, 16 bits (`tools/make_salamander.py`). This credit must go with every copy of the plug-in.
 
+**Electric Grand CP80: Yamaha CP80 by Greg Sullivan, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)**, from
+[GregSullivan.E-Pianos](https://github.com/sfzinstruments/GregSullivan.E-Pianos), SFZ by kinwie. Changed: put in phase, levels and tuning
+smoothed, the notes prolonged past the end of the files, 16 bits (`tools/make_pack.py`). This credit must go with every copy of the plug-in.
+
 **Upright Piano and Upright Light:** "Upright Piano KW" by Gonzalo and Roberto for
 [FreePats](http://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).

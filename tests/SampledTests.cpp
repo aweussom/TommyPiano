@@ -210,3 +210,33 @@ TEST_CASE ("Sampled upright: a harder touch is louder without a step, and a held
     CHECK (later < start - 25.0);
     CHECK (end < later - 10.0);
 }
+
+TEST_CASE ("Sampled CP80: every strength follows the one before it, and a note dies away past the end of its recording", "[sampled]")
+{
+    PluginProcessor p;
+    ready (p);
+    setParam (p, "instrument", float (tw::instrumentIndex ("cp80")));
+    REQUIRE (waitForInstrument (p));
+    render (p, 1.0, {});
+    for (const int note : { 34, 57, 72, 95 })
+    {
+        double last = once (p, { on (0.05, note, 12) }, 0.6, 0.05, 0.55), least = 100, most = -100;
+        for (int v = 16; v <= 124; v += 4)
+        {
+            const double now = once (p, { on (0.05, note, v) }, 0.6, 0.05, 0.55);
+            least = std::min (least, now - last);
+            most = std::max (most, now - last);
+            last = now;
+        }
+        WARN ("note " << note << " to " << last << " dB, steps of 4: " << least << " to " << most);
+        CHECK (least > -0.8);
+        CHECK (most < 3.5);
+    }
+    const auto a = render (p, 20.0, { on (0.05, 34, 100) }); // the recordings of A#1 are 5 to 10 seconds
+    double worst = -100;
+    for (double s = 1.0; s < 19.0; s += 0.25)
+        worst = std::max (worst, level (a, s + 0.25, s + 0.5) - level (a, s, s + 0.25));
+    WARN ("A#1 held: " << level (a, 0.1, 0.6) << ", at 19 s " << level (a, 19.0, 19.5) << "; the largest rise " << worst << " dB");
+    CHECK (level (a, 19.0, 19.5) < level (a, 0.1, 0.6) - 25.0);
+    CHECK (worst < 3.0);
+}

@@ -13,13 +13,18 @@ set(pack "${CMAKE_CURRENT_BINARY_DIR}/salamander.pack")
 add_custom_command(OUTPUT "${pack}"
   COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_salamander.py" "${SALAMANDER}" "${pack}"
   DEPENDS tools/make_salamander.py COMMENT "Making salamander.pack" VERBATIM)
-# the Upright Piano KW (CC0), the same way
+# the Upright Piano KW (CC0) and the CP80 (CC BY 3.0), the same way
 set(UPRIGHT "${CMAKE_CURRENT_SOURCE_DIR}/../UprightPianoKW" CACHE PATH "freepats.zenvoid.org/Piano/acoustic-grand-piano.html")
-set(upright "${CMAKE_CURRENT_BINARY_DIR}/upright.pack")
-add_custom_command(OUTPUT "${upright}"
-  COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_upright.py" "${UPRIGHT}" "${upright}"
-  DEPENDS tools/make_upright.py COMMENT "Making upright.pack" VERBATIM)
-add_custom_target(salamander DEPENDS "${pack}" "${upright}")
+set(CP80 "${CMAKE_CURRENT_SOURCE_DIR}/../GregSullivan.E-Pianos/CP80" CACHE PATH "github.com/sfzinstruments/GregSullivan.E-Pianos")
+set(packs "${pack}")
+foreach(set IN ITEMS upright cp80)
+  string(TOUPPER ${set} folder)
+  add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${set}.pack"
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_pack.py" ${set} "${${folder}}" "${CMAKE_CURRENT_BINARY_DIR}/${set}.pack"
+    DEPENDS tools/make_pack.py COMMENT "Making ${set}.pack" VERBATIM)
+  list(APPEND packs "${CMAKE_CURRENT_BINARY_DIR}/${set}.pack")
+endforeach()
+add_custom_target(salamander DEPENDS ${packs})
 
 add_library(sampled STATIC engine/sampled_engine.cpp)
 tommy_engine_options(sampled)
@@ -29,10 +34,11 @@ add_library(engines INTERFACE)
 target_link_libraries(engines INTERFACE sampled hybrid)
 tommy_instrument(TommyGrand CODE TmGr ENGINE engines SOURCES product/Product.cpp)
 
-# a hard link: the build folder holds the 1.3 GB once
-add_custom_command(TARGET TommyGrand_VST3 POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources"
-  COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/salamander.pack"
-  COMMAND ${CMAKE_COMMAND} -E create_hardlink "${pack}" "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/salamander.pack"
-  COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/upright.pack"
-  COMMAND ${CMAKE_COMMAND} -E create_hardlink "${upright}" "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/upright.pack" VERBATIM)
+# hard links: the build folder holds the recordings once
+foreach(file IN LISTS packs)
+  cmake_path(GET file FILENAME name)
+  add_custom_command(TARGET TommyGrand_VST3 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources"
+    COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/${name}"
+    COMMAND ${CMAKE_COMMAND} -E create_hardlink "${file}" "$<TARGET_FILE_DIR:TommyGrand_VST3>/../Resources/${name}" VERBATIM)
+endforeach()

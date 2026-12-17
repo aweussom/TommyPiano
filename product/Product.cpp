@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Product.cpp - TommyGrand: the acoustic pianos. A fully sampled grand and upright, and a light upright whose strings are computed.
+// Product.cpp - TommyGrand: the acoustic pianos. A fully sampled grand, upright and electric grand, and a light upright whose strings are computed.
 #include <Parameters.h>
 
 #include <hybrid_engine.h>
@@ -25,14 +25,14 @@ namespace ids
 
 namespace
 {
-enum Family { Full, Upright, Light };
+enum Family { Full, Upright, Light, Electric };
 
 std::unique_ptr<engines::SoundEngine> create (int family, const engines::Setup& setup, std::string* error)
 {
     return family == Light ? engines::createHybridEngine (setup, error) : engines::createSampledEngine (setup, error);
 }
 
-// The place in the list is the MIDI program and the number in the host's voice table: new ones go at the end.
+// The place in the list is the MIDI program and the number in the JJazzLab fork's voice table: new ones go at the end.
 // The first of each piano is dry: the host's mixer has the room.
 std::vector<FactoryPreset> presets()
 {
@@ -49,6 +49,11 @@ std::vector<FactoryPreset> presets()
                                          { ids::reverbDecay, 1.2f }, { ids::reverbDamping, 55 }, { ids::reverbPredelay, 8 } } },
         { "Upright Honky-Tonk", "upright", { { ids::unison, 150 }, { ids::hardness, 80 }, { ids::tune, -12 } } },
         { "Upright Felt", "upright", { { ids::hardness, -150 }, { ids::decay, -30 }, { ids::velocityCurve, 30 } } },
+        { "CP80", "cp80", { { ids::sympathetic, -50 } } }, // 9
+        { "CP80 Chorus", "cp80", { { ids::sympathetic, -50 }, { ids::fxOn, 1 }, { ids::panOn, 0 }, { ids::delayOn, 0 }, { ids::fxDrive, 0 }, { ids::compOn, 1 },
+                                     { ids::compAmount, 30 }, { ids::chorusOn, 1 }, { ids::chorusRate, 0.6f }, { ids::chorusDepth, 1.6f } } },
+        { "CP80 Bright", "cp80", { { ids::sympathetic, -50 }, { ids::hardness, 80 }, { ids::fxOn, 1 }, { ids::panOn, 0 }, { ids::delayOn, 0 }, { ids::fxDrive, 10 },
+                                     { ids::compOn, 1 }, { ids::compAmount, 50 }, { ids::fxTreble, 4 }, { ids::fxBass, -2 } } },
     };
 }
 
@@ -63,9 +68,9 @@ const Product& product()
 {
     static const Product p {
         "TommyGrand", "TOMMYGRAND", "ACOUSTIC PIANOS", "Felt, steel and spruce.",
-        "Acoustic pianos for playing along: a grand and an upright, sampled in full.",
+        "Acoustic pianos for playing along: a grand, an upright and an electric grand, sampled in full.",
         { "Grand: Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), a Yamaha C5.",
-            "Upright: Upright Piano KW by Gonzalo and Roberto for FreePats (CC0).", "Upright Light: the hybrid engine of ToneWerk by Michi71 (GPL-3.0-or-later)." },
+            "Upright: Upright Piano KW by Gonzalo and Roberto for FreePats (CC0). CP80: Greg Sullivan (CC BY 3.0).", "Upright Light: the hybrid engine of ToneWerk by Michi71 (GPL-3.0-or-later)." },
         { { "Salamander", "https://github.com/sfzinstruments/SalamanderGrandPiano" }, { "FreePats", "https://freepats.zenvoid.org" } },
 
         "VOICING", "The character beneath the keys", "Reset to as made",
@@ -81,6 +86,8 @@ const Product& product()
                 { { "ATTACK", { ids::hardness } }, { "DECAY", { ids::decay } }, { "TUNING", { ids::unison, ids::stretch } } },
                 {},
                 { { ids::hardness, "Hardness: the timbre of a harder or softer strike (32 velocity steps per 100 %)." } } },
+            { "ELECTRIC GRAND", "ELECTRIC GRAND", "Yamaha CP80. Strings and pickups, four strengths, blended by the touch.", "FULLY SAMPLED", "Sampled",
+                { { "HAMMER", { ids::hardness } }, { "STRINGS", { ids::sympathetic, ids::stretch } }, { "MECHANICS", { ids::damper } } } },
         },
 
         // The trims bring every piano to one level (tests "[.levels]"); the last number is ToneWerk's for the MK8 chain's input
@@ -88,6 +95,7 @@ const Product& product()
             { Full, "salamander_full", "Salamander Grand", -6.5f, -4.0f },
             { Upright, "upright_full", "Upright Piano", 1.1f, -4.0f },
             { Light, "upright", "Upright Light", -4.0f, -4.2f },
+            { Electric, "cp80", "Electric Grand CP80", -5.5f, -4.0f },
         },
         {
             knob (ids::hardness, "Hardness", "Hardness", "Hardness of the hammer felt: harder is brighter, softer is rounder.", -200, 200, "%"),

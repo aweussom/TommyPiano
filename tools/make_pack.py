@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Makes upright.pack, in the format of make_salamander.py, from FreePats' Upright Piano KW (CC0).
+"""Makes upright.pack and cp80.pack, in the format of make_salamander.py.
 
-  python tools/make_upright.py <UprightPianoKW folder> <upright.pack>
+  python tools/make_pack.py upright <UprightPianoKW folder> <upright.pack>            FreePats' Upright Piano KW (CC0)
+  python tools/make_pack.py cp80 <GregSullivan.E-Pianos folder>/CP80 <cp80.pack>      Greg Sullivan's Yamaha CP80 (CC BY 3.0)
 
-Two strengths were recorded, every third key. What it does, and why (measured 2026-12-17):
-- The loud recording is brought to the soft one's pitch and laid in phase with it, so the player can blend the two: the touch goes from
-  one to the other without a step (correlation 0.75 to 0.95 at the strike).
-- The recordings are 4 to 13 seconds and the bass and middle end in a level loop, which would hold a note for ever. The loop is written
-  out here and dies away at the rate the note had before it.
-- Both strengths are nearly equally loud in the files, so how loud a touch plays is set here: 13 dB between them.
+A few strengths were recorded, every third to eighth key. What it does, and why (measured 2026-12-17):
+- The strengths of a note are brought to one pitch and laid in phase, so the player can blend two: the touch goes from one to the next
+  without a step. Correlation at the strike: upright 0.75 to 0.95, CP80 0.9 to 0.99.
+- The notes do not end in the files. The upright's end in a level loop, which would hold a note for ever: it is written out and dies
+  away at the rate the note had before it. The CP80's are cut 10 to 30 dB under the strike: the last second goes on, dying away.
+- The strengths are nearly equally loud in the files, so how loud a touch plays is set here.
 """
 import re
 import struct
@@ -22,7 +23,6 @@ for s in (sys.stdout, sys.stderr):
     s.reconfigure(encoding="utf-8", errors="replace")
 
 RATE, PAD, LEAD = 48000, 16, 144
-CENTRES, LEVELS = (48.0, 116.0), (-35.0, -22.0)
 
 
 def read(path, low_pass):
@@ -71,6 +71,34 @@ def ring_out(x, start, end):
     return np.concatenate([x[:start], tail])
 
 
+def go_on(x, root):
+    """A note cut in the file goes on: what came `hop` frames ago, weaker, where it fits the waveform best."""
+    begin, n = onset(x), len(x)
+    strike = db(x[begin:begin + 9600])
+    if db(x[-4800:]) < strike - 55 or n - begin < RATE:
+        return x
+    y, size = x.sum(1), 1 << 18
+    look, reach = min(RATE, (n - begin) // 3), (RATE // 4, min(RATE, (n - begin) // 3))
+    end = y[n - look // 2:]
+    c = np.fft.irfft(np.fft.rfft(y[n - look // 2 - reach[1]:], size) * np.conj(np.fft.rfft(end, size)), size)
+    starts = np.arange(0, reach[1] - reach[0])  # where an earlier stretch begins, counted from the first one looked at
+    power = np.concatenate([[0.0], np.cumsum(y[n - look // 2 - reach[1]:] ** 2)])
+    best = int((c[starts] / np.sqrt(power[starts + len(end)] - power[starts] + 1e-12)).argmax())
+    hop = reach[1] - best
+    fade = 2400
+    slowest = 2.5 * 2 ** (max(0, root - 40) / 28)  # dB a second: high in the treble the end of a file is mostly noise
+    gain = min(np.sqrt(np.sum(x[n - hop:] ** 2) / np.sum(x[n - 2 * hop:n - hop] ** 2)), 10 ** (-slowest * hop / RATE / 20))
+    per_second = -20 * np.log10(gain) * RATE / hop
+    total = n + int(min(25.0, (70 + db(x[-4800:]) - strike) / per_second) * RATE)
+    out = np.concatenate([x, np.zeros((total - n, 2))])
+    ramp = np.linspace(0, 1, fade)[:, None]
+    out[n - fade:n] = (1 - ramp) * out[n - fade:n] + ramp * gain * out[n - fade - hop:n - hop]
+    for at in range(n, total, hop):
+        m = min(hop, total - at)
+        out[at:at + m] = gain * out[at - hop:at - hop + m]
+    return out
+
+
 def resample(x, ratio):
     """Plays x `ratio` times as fast: a cubic through four frames, of material with little near the top of the band."""
     at = np.arange(1, len(x) - 3, ratio)
@@ -93,34 +121,54 @@ def cut(x, start):
     return x
 
 
-def main(source, target):
-    key = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-    regions = {"L": {}, "H": {}}
+def upright(source):
+    key, layers = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}, {"L": {}, "H": {}}
     for text in next(source.glob("*.sfz")).read_text(encoding="utf-8").split("<region>")[1:]:
         o = dict(re.findall(r"(\w+)=(\S+)", text))
         letter, sharp, octave, layer = re.match(r"samples/([A-G])(#?)(\d)v([LH])\.flac", o["sample"]).groups()
-        regions[layer][key[letter] + bool(sharp) + 12 * (int(octave) + 1)] = o
+        start, end = (round(int(o.get(k, 0)) * RATE / 44100) for k in ("loop_start", "loop_end"))
+        layers[layer][key[letter] + bool(sharp) + 12 * (int(octave) + 1)] = (
+            lambda o=o, start=start, end=end: ring_out(read(source / o["sample"], o.get("cutoff")), start, end))
+    return [layers["L"], layers["H"]], sorted(layers["L"])
 
-    def load(layer, root):
-        o = regions[layer][root]
-        rate = 48000 / 44100
-        x = ring_out(read(source / o["sample"], o.get("cutoff")), round(int(o.get("loop_start", 0)) * rate), round(int(o.get("loop_end", 0)) * rate))
-        return np.concatenate([np.zeros((1200, 2)), x])
 
+def cp80(source):
+    layers = {"PP": {}, "MP": {}, "F": {}, "FF": {}}
+    for path in (source / "Samples").glob("*.flac"):
+        root, _, layer = re.match(r"(\d{3})-(.+)-(PP|MP|FF|F)\.flac", path.name).groups()
+        layers[layer][int(root)] = lambda path=path, root=int(root): go_on(read(path, None), root)
+    return list(layers.values()), sorted(layers["MP"])
+
+
+# how to read it; the strength at the middle of each recording's range; how loud each plays, dB
+SETS = {"upright": (upright, (48.0, 116.0), (-35.0, -22.0)), "cp80": (cp80, (25.0, 66.0, 93.0, 116.0), (-42.0, -30.5, -25.5, -21.5))}
+
+
+def main(name, source, target):
+    reader, CENTRES, LEVELS = SETS[name]
+    layers, roots = reader(source)
     done = []
-    roots = sorted(regions["L"])
     for root in roots:
-        soft, near = load("L", root), min(regions["H"], key=lambda r: (abs(r - root), r))
-        loud = load("H", near)
-        tune = cents(soft, root)
-        loud = resample(loud, 2 ** ((100 * (root - near) + tune - cents(loud, near)) / 1200))
-        a, b = onset(soft) - LEAD, onset(loud) - LEAD
-        b += lag(soft[a:], loud[b:]) if root < 84 else 0
-        pair = [cut(soft, max(0, a)), cut(loud, max(0, b))]
+        strikes, tune = [], None
+        for layer in layers:
+            near = min(layer, key=lambda r: (abs(r - root), r))
+            x = np.concatenate([np.zeros((1200, 2)), layer[near]()])
+            found = cents(x, near)
+            if tune is None:
+                tune = found
+            strikes.append(resample(x, 2 ** ((100 * (root - near) + tune - found) / 1200)) if near != root or found != tune else x)
+        # in phase with the strength above it, from the loudest down
+        place, phases = [onset(strikes[-1]) - LEAD], []
+        for above, here in zip(strikes[::-1], strikes[-2::-1]):
+            at = onset(here) - LEAD
+            place.insert(0, max(0, at + (lag(above[max(0, place[0]):], here[max(0, at):]) if root < 84 or name == "cp80" else 0)))
+        pair = [cut(x, max(0, p)) for x, p in zip(strikes, place)]
         half = min(24000, *(len(x) - LEAD for x in pair))
-        u, v = (x[LEAD:LEAD + half].sum(1) for x in pair)
+        for a, b in zip(pair, pair[1:]):
+            u, v = a[LEAD:LEAD + half].sum(1), b[LEAD:LEAD + half].sum(1)
+            phases.append(u @ v / np.sqrt((u @ u) * (v @ v)))
         done.append((root, tune, pair, [db(x[LEAD:LEAD + half]) for x in pair]))
-        print(root, "loud from", near, f"cents {tune:+.1f}  in phase {u @ v / np.sqrt((u @ u) * (v @ v)):.2f}  seconds", *(f"{len(x) / RATE:.1f}" for x in pair), flush=True)
+        print(root, f"cents {tune:+.1f}  in phase", *(f"{p:.2f}" for p in phases), " seconds", *(f"{len(x) / RATE:.1f}" for x in pair), flush=True)
 
     # the loudness over the keys, smoothed; the recordings' mean is laid at LEVELS
     levels = np.array([d[3] for d in done])
@@ -135,13 +183,15 @@ def main(source, target):
         # A=440 in the middle and a smooth stretch, as for the grand
         wanted = float(np.interp(root, [21, 36, 48, 60, 72, 84, 96, 108], [-13, -9, -4, 0, 2.5, 7, 15, 26]))
         correction = wanted - tune if abs(tune - middle) < 45 else -middle
+        low = 21 if i == 0 else (roots[i - 1] + root) // 2 + 1
+        high = 108 if i + 1 == len(roots) else (root + roots[i + 1]) // 2
         for layer, x in enumerate(pair):
             peak = float(np.abs(x).max())
             data = np.zeros((len(x) + 2 * PAD, 2), "<i2")
             data[PAD:-PAD] = np.clip(np.rint(x * 32700 / peak + noise.random(x.shape) - noise.random(x.shape)), -32768, 32767)
             out.write(bytes(-out.tell() % 64))
             aim = smooth[i] - smooth.mean() + LEVELS[layer]
-            entries.append((0, root, layer, max(21, root - 1), min(108, root + 1), correction, CENTRES[layer], level[layer], aim, peak / 32700, out.tell() + PAD * 4, len(x)))
+            entries.append((0, root, layer, low, high, correction, CENTRES[layer], level[layer], aim, peak / 32700, out.tell() + PAD * 4, len(x)))
             out.write(data.tobytes())
     size = out.tell()
     out.seek(0)
@@ -155,4 +205,4 @@ def main(source, target):
     print(f"{target}: {len(entries)} recordings, {size / 1e6:.0f} MB; the piano stood {middle:+.0f} cents from A=440")
 
 
-main(Path(sys.argv[1]), Path(sys.argv[2]))
+main(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]))

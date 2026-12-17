@@ -304,6 +304,7 @@ namespace
             : pack_ (std::move (pack)), strings_ (s.value ("voicing_stretch"), std::max (0.0f, 1.0f + s.value ("voicing_sympathetic") * 0.01f))
         {
             kernel();
+            lastBlended_ = s.preset == "cp80" ? kHigh : kLastBlended; // its strengths stay in phase to the top
             trim_ = db (float (s.trimDb));
             maxKeys_ = s.maxVoices > 0 ? s.maxVoices : 128;
             hardness_ = s.value ("voicing_hardness") * 0.25f;
@@ -348,7 +349,7 @@ namespace
             const int a = std::clamp (upper - 1, 0, count - 1), b = std::clamp (upper, 0, count - 1);
             const float span = layers[size_t (b)]->centre - layers[size_t (a)]->centre;
             float w = span > 0 ? (hard - layers[size_t (a)]->centre) / span : 0.0f;
-            if (note > kLastBlended)
+            if (note > lastBlended_)
                 w = w < 0.5f ? 0.0f : 1.0f;
             auto half = [&] (int layer, float share) {
                 if (share > 0.001f)
@@ -616,7 +617,7 @@ namespace
         uint64_t now_ = 0;
         uint32_t strike_ = 0;
         size_t turn_ = 0;
-        int pedal_ = 0, maxKeys_ = 128;
+        int pedal_ = 0, maxKeys_ = 128, lastBlended_ = kLastBlended;
         bool soft_ = false, sostenutoOn_ = false;
         float trim_ = 1, hardness_ = 0, stretch_ = 0, noise_ = 1, resonance_ = 1, damper_ = 1;
     };
@@ -624,7 +625,7 @@ namespace
 
 std::unique_ptr<SoundEngine> createSampledEngine (const Setup& setup, std::string* error)
 {
-    auto pack = Pack::open (setup.preset == "upright_full" ? "upright.pack" : "salamander.pack", error);
+    auto pack = Pack::open (setup.preset == "upright_full" ? "upright.pack" : setup.preset == "cp80" ? "cp80.pack" : "salamander.pack", error);
     if (pack == nullptr)
         return nullptr;
     return std::make_unique<SampledEngine> (setup, std::move (pack));
