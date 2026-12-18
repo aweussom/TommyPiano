@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Product.cpp - TommyTiano: the acoustic pianos. A fully sampled grand, upright and electric grand, and a light upright whose strings are computed.
+// Product.cpp - TommyPiano: the acoustic pianos. A fully sampled grand, upright and electric grand, and a light upright whose strings are computed.
 #include <Parameters.h>
 
 #include <hybrid_engine.h>
@@ -67,7 +67,7 @@ Control knob (const char* id, const char* name, const char* label, const char* h
 const Product& product()
 {
     static const Product p {
-        "TommyGrand", "TOMMYTIANO", // the first: its name until 2026-12-18, saved in projects and presets
+        "TommyGrand", "TOMMYPIANO", // the first: its name until 2026-12-18, saved in projects and presets
         "ACOUSTIC PIANOS", "Felt, steel and spruce.",
         "Acoustic pianos for playing along: a grand, an upright and an electric grand, sampled in full.",
         { "Grand: Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), a Yamaha C5.",

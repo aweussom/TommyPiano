@@ -1,10 +1,10 @@
-# TommyTiano
+# TommyPiano
 
 It was TommyGrand until 2026-12-18. That name stays inside, as `Product::name`: projects keep their settings by it, and user
 presets lie in `Documents/TommyGrand/Presets`. The plug-in code `TmGr` stays too, so hosts know it as the same plug-in.
 
 Acoustic pianos on the shared shell. The name is provisional. The directions, the bar ("good enough") and the rules for all our
-instruments are in `../../elpiano/TommyTines/CLAUDE.md`; the shell's rules in `../../common/CLAUDE.md`.
+instruments are in `../../elpiano/TommyEPiano/CLAUDE.md`; the shell's rules in `../../common/CLAUDE.md`.
 
 - **Salamander Grand is the piano** (the user, 2026-12-17: "we need a working piano"; size does not matter on a modern PC). It comes
   first and is what a new instance plays.

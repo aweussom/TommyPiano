@@ -1,6 +1,6 @@
-# TommyTiano: credits and licences
+# TommyPiano: credits and licences
 
-TommyTiano as a whole is under the GNU General Public License, version 3 or later (`../../common/LICENSE`).
+TommyPiano as a whole is under the GNU General Public License, version 3 or later (`../../common/LICENSE`).
 
 The repository began as a fork of [Resonant Grand](https://github.com/cyrcule/ResonantGand) by Nefoxya (MIT, `LICENSE`). Its modelled
 grand was taken out on 2026-12-17 and lives on in the history.

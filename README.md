@@ -1,4 +1,4 @@
-# TommyTiano
+# TommyPiano
 
 Acoustic pianos and an electric grand as one VST3 instrument for Windows 11. GPL-3.0-or-later.
 
@@ -10,7 +10,7 @@ Acoustic pianos and an electric grand as one VST3 instrument for Windows 11. GPL
 
 ## Installing
 
-The plug-in is the folder `TommyTiano.vst3` (1.6 GB), with everything inside: no runtime, sample library or other file is needed.
+The plug-in is the folder `TommyPiano.vst3` (1.6 GB), with everything inside: no runtime, sample library or other file is needed.
 `build.ps1 <folder> -Install` copies it to `%LOCALAPPDATA%\Programs\Common\VST3`. For another PC, copy the whole folder to the same place there,
 not only the file of the same name inside it.
 
@@ -31,7 +31,7 @@ The folder belongs in `instruments/piano/`, beside `instruments/common`, which h
 `common/README.md` lists:
 
 ```
-pwsh -File common\build.ps1 piano\TommyTiano -Test
+pwsh -File common\build.ps1 piano\TommyPiano -Test
 ```
 
 The recordings lie beside this folder. The first build makes each set into one file in the plug-in's folder under `Contents/Resources`
