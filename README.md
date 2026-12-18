@@ -9,6 +9,9 @@ Acoustic pianos and an electric grand as one VST3 instrument for Windows 11. GPL
 - **Upright Light**, a Kawai with computed strings, so it can be detuned (honky-tonk) and softened (felt).
 - **Electric Grand CP80**, a Yamaha CP80 from its pickups: four strengths, blended by the touch.
 
+**What it is for.** It was made for playing along with Yamaha arranger styles (Genos, and older Tyros and PSR styles) in a fork of
+[JJazzLab](https://github.com/jjazzboss/JJazzLab): the pianos those styles ask for most, at one level with the other Tommy instruments, chosen by program change or by name. It is an ordinary VST3 plug-in, though, and plays in any host, for anything.
+
 ## Installing
 
 The plug-in is the folder `TommyPiano.vst3` (1.6 GB), with everything inside: no runtime, sample library or other file is needed.
