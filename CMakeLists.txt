@@ -13,8 +13,8 @@ set(pack "${CMAKE_CURRENT_BINARY_DIR}/salamander.pack")
 add_custom_command(OUTPUT "${pack}"
   COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_salamander.py" "${SALAMANDER}" "${pack}"
   DEPENDS tools/make_salamander.py COMMENT "Making salamander.pack" VERBATIM)
-# the Upright Piano KW (CC0) and the CP80 (CC BY 3.0), the same way
-set(UPRIGHT "${CMAKE_CURRENT_SOURCE_DIR}/../UprightPianoKW" CACHE PATH "freepats.zenvoid.org/Piano/acoustic-grand-piano.html")
+# VSCO 2 CE's Upright Piano Nr. 1 (CC0) and the CP80 (CC BY 3.0), the same way
+set(UPRIGHT "${CMAKE_CURRENT_SOURCE_DIR}/../../../ext/vsco2ce/VSCO-2-CE-1.1.0/Keys/Upright Nr1" CACHE PATH "github.com/sgossner/VSCO-2-CE")
 set(CP80 "${CMAKE_CURRENT_SOURCE_DIR}/../GregSullivan.E-Pianos/CP80" CACHE PATH "github.com/sfzinstruments/GregSullivan.E-Pianos")
 set(packs "${pack}")
 foreach(set IN ITEMS upright cp80)

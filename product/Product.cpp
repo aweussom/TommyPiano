@@ -71,8 +71,8 @@ const Product& product()
         "ACOUSTIC PIANOS", "Felt, steel and spruce.",
         "Acoustic pianos for playing along: a grand, an upright and an electric grand, sampled in full.",
         { "Grand: Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), a Yamaha C5.",
-            "Upright: Upright Piano KW by Gonzalo and Roberto for FreePats (CC0). CP80: Greg Sullivan (CC BY 3.0).", "Upright Light: the hybrid engine of ToneWerk by Michi71 (GPL-3.0-or-later)." },
-        { { "Salamander", "https://github.com/sfzinstruments/SalamanderGrandPiano" }, { "FreePats", "https://freepats.zenvoid.org" } },
+            "Upright: Upright Piano Nr. 1 from VSCO 2 Community Edition by Versilian Studios (CC0). CP80: Greg Sullivan (CC BY 3.0).", "Upright Light: Upright Piano KW by Gonzalo and Roberto for FreePats (CC0), in the hybrid engine of ToneWerk by Michi71 (GPL-3.0-or-later)." },
+        { { "Salamander", "https://github.com/sfzinstruments/SalamanderGrandPiano" }, { "VSCO 2 CE", "https://github.com/sgossner/VSCO-2-CE" }, { "FreePats", "https://freepats.zenvoid.org" } },
 
         "VOICING", "The character beneath the keys", "Reset to as made",
         "EFFECT CHAIN", "Reverb is independent of FX bypass",
@@ -81,9 +81,9 @@ const Product& product()
         {
             { "SAMPLED GRAND", "SAMPLED GRAND", "Yamaha C5. Sixteen strengths, recorded to the last of the ring.", "FULLY SAMPLED", "Sampled",
                 { { "HAMMER", { ids::hardness } }, { "STRINGS", { ids::sympathetic, ids::resonance, ids::stretch } }, { "MECHANICS", { ids::action, ids::damper } } } },
-            { "UPRIGHT", "UPRIGHT", "Kawai. Two strengths, blended by the touch.", "FULLY SAMPLED", "Sampled",
+            { "UPRIGHT", "UPRIGHT", "VSCO's Upright Nr. 1. Three strengths, blended by the touch.", "FULLY SAMPLED", "Sampled",
                 { { "HAMMER", { ids::hardness } }, { "STRINGS", { ids::sympathetic, ids::stretch } }, { "MECHANICS", { ids::damper } } } },
-            { "LIGHT UPRIGHT", "LIGHT UPRIGHT", "The same Kawai: a sampled attack that crossfades into computed modes.", "SAMPLED + MODES", "Hybrid: sampled attack, computed modes",
+            { "LIGHT UPRIGHT", "LIGHT UPRIGHT", "A Kawai: a sampled attack that crossfades into computed modes.", "SAMPLED + MODES", "Hybrid: sampled attack, computed modes",
                 { { "ATTACK", { ids::hardness } }, { "DECAY", { ids::decay } }, { "TUNING", { ids::unison, ids::stretch } } },
                 {},
                 { { ids::hardness, "Hardness: the timbre of a harder or softer strike (32 velocity steps per 100 %)." } } },

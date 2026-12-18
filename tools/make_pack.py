@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Makes upright.pack and cp80.pack, in the format of make_salamander.py.
 
-  python tools/make_pack.py upright <UprightPianoKW folder> <upright.pack>            FreePats' Upright Piano KW (CC0)
+  python tools/make_pack.py upright <VSCO-2-CE folder>/Keys/Upright Nr1 <upright.pack>   VSCO 2 CE's Upright Piano Nr. 1 (CC0), the user's
+                                                                                      choice by ear, 2026-12-18; the Kawai stays in Upright Light
   python tools/make_pack.py cp80 <GregSullivan.E-Pianos folder>/CP80 <cp80.pack>      Greg Sullivan's Yamaha CP80 (CC BY 3.0)
 
 A few strengths were recorded, every third to eighth key. What it does, and why (measured 2026-12-17):
@@ -121,7 +122,7 @@ def cut(x, start):
     return x
 
 
-def upright(source):
+def upright_kw(source):  # FreePats' Kawai, the upright until 2026-12-18; Upright Light still plays it
     key, layers = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}, {"L": {}, "H": {}}
     for text in next(source.glob("*.sfz")).read_text(encoding="utf-8").split("<region>")[1:]:
         o = dict(re.findall(r"(\w+)=(\S+)", text))
@@ -130,6 +131,17 @@ def upright(source):
         layers[layer][key[letter] + bool(sharp) + 12 * (int(octave) + 1)] = (
             lambda o=o, start=start, end=end: ring_out(read(source / o["sample"], o.get("cutoff")), start, end))
     return [layers["L"], layers["H"]], sorted(layers["L"])
+
+
+def upright(source):
+    """VSCO's upright: C and G of every octave, pp, mf and f, two takes of each. The first take is used; the second fills a gap."""
+    layers = {"pp": {}, "mf": {}, "f": {}}
+    names = {"C": 0, "G": 7}
+    for path in sorted(source.glob("UR1_*_RR*.wav"), key=lambda p: p.name[::-1]):  # RR2 first, so RR1 wins
+        note, layer = re.match(r"UR1_([CG]\d)_(pp|mf|f)_RR\d\.wav", path.name).groups()
+        root = names[note[0]] + 12 * (int(note[1]) + 1)
+        layers[layer][root] = lambda path=path, root=root: go_on(read(path, None), root)
+    return list(layers.values()), sorted(set().union(*layers.values()))
 
 
 def cp80(source):
@@ -141,7 +153,7 @@ def cp80(source):
 
 
 # how to read it; the strength at the middle of each recording's range; how loud each plays, dB
-SETS = {"upright": (upright, (48.0, 116.0), (-35.0, -22.0)), "cp80": (cp80, (25.0, 66.0, 93.0, 116.0), (-42.0, -30.5, -25.5, -21.5))}
+SETS = {"upright": (upright, (30.0, 85.0, 119.0), (-36.0, -28.5, -22.0)), "upright_kw": (upright_kw, (48.0, 116.0), (-35.0, -22.0)), "cp80": (cp80, (25.0, 66.0, 93.0, 116.0), (-42.0, -30.5, -25.5, -21.5))}
 
 
 def main(name, source, target):
