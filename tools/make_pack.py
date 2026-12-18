@@ -134,14 +134,30 @@ def upright_kw(source):  # FreePats' Kawai, the upright until 2026-12-18; Uprigh
 
 
 def upright(source):
-    """VSCO's upright: C and G of every octave, pp, mf and f, two takes of each. The first take is used; the second fills a gap."""
-    layers = {"pp": {}, "mf": {}, "f": {}}
+    """VSCO's Upright Nr. 1: C and G of every octave, pp, mf and f, two takes of each, played in turn. A take missing is the other."""
+    takes = [{"pp": {}, "mf": {}, "f": {}}, {"pp": {}, "mf": {}, "f": {}}]
     names = {"C": 0, "G": 7}
-    for path in sorted(source.glob("UR1_*_RR*.wav"), key=lambda p: p.name[::-1]):  # RR2 first, so RR1 wins
-        note, layer = re.match(r"UR1_([CG]\d)_(pp|mf|f)_RR\d\.wav", path.name).groups()
+    for path in source.glob("UR1_*_RR*.wav"):
+        note, layer, take = re.match(r"UR1_([CG]\d)_(pp|mf|f)_RR(\d)\.wav", path.name).groups()
         root = names[note[0]] + 12 * (int(note[1]) + 1)
-        layers[layer][root] = lambda path=path, root=root: go_on(read(path, None), root)
-    return list(layers.values()), sorted(set().union(*layers.values()))
+        takes[int(take) - 1][layer][root] = lambda path=path, root=root: go_on(read(path, None), root)
+    for here, other in ((takes[0], takes[1]), (takes[1], takes[0])):
+        for layer in here:
+            for root, load in other[layer].items():
+                here[layer].setdefault(root, load)
+    return [list(t.values()) for t in takes], sorted(set().union(*takes[0].values()))
+
+
+def upright2(source):
+    """VSCO's Upright Piano (the "Player" set): every third or fourth key, three strengths, one take. Darker than Nr. 1."""
+    layers = {1: {}, 2: {}, 3: {}}
+    text = next(source.parent.parent.glob("UprightPiano.sfz")).read_text(encoding="utf-8")
+    for region in text.split("<region>")[1:]:
+        o = dict(re.findall(r"(\w+)=(\S+)", region))
+        dyn = int(re.match(r"Player_dyn(\d)_rr1_\d+\.wav", o["sample"]).group(1))
+        root = int(o["pitch_keycenter"])
+        layers[dyn][root] = lambda path=source / o["sample"], root=root: go_on(read(path, None), root)
+    return list(layers.values()), sorted(layers[1])
 
 
 def cp80(source):
@@ -153,12 +169,22 @@ def cp80(source):
 
 
 # how to read it; the strength at the middle of each recording's range; how loud each plays, dB
-SETS = {"upright": (upright, (30.0, 85.0, 119.0), (-36.0, -28.5, -22.0)), "upright_kw": (upright_kw, (48.0, 116.0), (-35.0, -22.0)), "cp80": (cp80, (25.0, 66.0, 93.0, 116.0), (-42.0, -30.5, -25.5, -21.5))}
+SETS = {"upright": (upright, (30.0, 85.0, 119.0), (-36.0, -28.5, -22.0)), "upright2": (upright2, (30.0, 85.0, 119.0), (-36.0, -28.5, -22.0)), "upright_kw": (upright_kw, (48.0, 116.0), (-35.0, -22.0)), "cp80": (cp80, (25.0, 66.0, 93.0, 116.0), (-42.0, -30.5, -25.5, -21.5))}
 
 
 def main(name, source, target):
     reader, CENTRES, LEVELS = SETS[name]
-    layers, roots = reader(source)
+    takes, roots = reader(source)
+    if not isinstance(takes[0], list):  # one take
+        takes = [takes]
+    noise, entries, out = np.random.default_rng(1), [], open(target.with_suffix(".tmp"), "wb")
+    out.write(bytes(64 + 64 * 1024))
+    for take, layers in enumerate(takes):
+        middle = write_take(name, layers, roots, take, CENTRES, LEVELS, noise, entries, out)
+    finish(target, entries, out, middle)
+
+
+def write_take(name, layers, roots, take, CENTRES, LEVELS, noise, entries, out):
     done = []
     for root in roots:
         strikes, tune = [], None
@@ -189,8 +215,6 @@ def main(name, source, target):
     smooth = np.clip(sum(w * edge[k:k + len(mean)] for k, w in enumerate((0.1, 0.2, 0.4, 0.2, 0.1))), mean - 3, mean + 3)
     tunes = np.array([d[1] for d in done])
     middle = float(np.median(tunes[(np.array(roots) >= 48) & (np.array(roots) <= 72)]))
-    noise, entries, out = np.random.default_rng(1), [], open(target.with_suffix(".tmp"), "wb")
-    out.write(bytes(64 + 64 * 1024))
     for i, (root, tune, pair, level) in enumerate(done):
         # A=440 in the middle and a smooth stretch, as for the grand
         wanted = float(np.interp(root, [21, 36, 48, 60, 72, 84, 96, 108], [-13, -9, -4, 0, 2.5, 7, 15, 26]))
@@ -203,14 +227,18 @@ def main(name, source, target):
             data[PAD:-PAD] = np.clip(np.rint(x * 32700 / peak + noise.random(x.shape) - noise.random(x.shape)), -32768, 32767)
             out.write(bytes(-out.tell() % 64))
             aim = smooth[i] - smooth.mean() + LEVELS[layer]
-            entries.append((0, root, layer, low, high, correction, CENTRES[layer], level[layer], aim, peak / 32700, out.tell() + PAD * 4, len(x)))
+            entries.append((0, root, layer, low, high, take, correction, CENTRES[layer], level[layer], aim, peak / 32700, out.tell() + PAD * 4, len(x)))
             out.write(data.tobytes())
+    return middle
+
+
+def finish(target, entries, out, middle):
     size = out.tell()
     out.seek(0)
     out.write(struct.pack("<8sIIQ", b"TMYPIANO", 1, len(entries), size))
     for k, e in enumerate(entries):
         out.seek(64 + 64 * k)
-        out.write(struct.pack("<5B3x5fQI", *e))
+        out.write(struct.pack("<6B2x5fQI", *e))  # the sixth byte is the take, played in turn
     out.close()
     target.unlink(missing_ok=True)
     target.with_suffix(".tmp").rename(target)

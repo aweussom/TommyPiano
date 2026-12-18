@@ -16,7 +16,7 @@ and tuning smoothed, 16 bits (`tools/make_salamander.py`). This credit must go w
 [GregSullivan.E-Pianos](https://github.com/sfzinstruments/GregSullivan.E-Pianos), SFZ by kinwie. Changed: put in phase, levels and tuning
 smoothed, the notes prolonged past the end of the files, 16 bits (`tools/make_pack.py`). This credit must go with every copy of the plug-in.
 
-**Upright Piano:** "Upright Piano Nr. 1" from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios,
+**Upright Piano and Upright Dark:** "Upright Piano Nr. 1" and "Upright Piano" from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios,
 [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Changed as the CP80 (`tools/make_pack.py`). Chosen by ear over the Kawai, 2026-12-18.
 
 **Upright Light:** "Upright Piano KW" by Gonzalo and Roberto for

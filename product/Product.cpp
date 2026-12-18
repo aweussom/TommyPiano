@@ -54,6 +54,9 @@ std::vector<FactoryPreset> presets()
                                      { ids::compAmount, 30 }, { ids::chorusOn, 1 }, { ids::chorusRate, 0.6f }, { ids::chorusDepth, 1.6f } } },
         { "CP80 Bright", "cp80", { { ids::sympathetic, -50 }, { ids::hardness, 80 }, { ids::fxOn, 1 }, { ids::panOn, 0 }, { ids::delayOn, 0 }, { ids::fxDrive, 10 },
                                      { ids::compOn, 1 }, { ids::compAmount, 50 }, { ids::fxTreble, 4 }, { ids::fxBass, -2 } } },
+        { "Upright Dark", "upright_dark", {} }, // 12: VSCO's other upright, darker
+        { "Upright Dark Room", "upright_dark", { { ids::reverbOn, 1 }, { ids::reverbMix, 15 }, { ids::reverbSize, 35 },
+                                                   { ids::reverbDecay, 1.2f }, { ids::reverbDamping, 55 }, { ids::reverbPredelay, 8 } } },
     };
 }
 
@@ -71,7 +74,7 @@ const Product& product()
         "ACOUSTIC PIANOS", "Felt, steel and spruce.",
         "Acoustic pianos for playing along: a grand, an upright and an electric grand, sampled in full.",
         { "Grand: Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), a Yamaha C5.",
-            "Upright: Upright Piano Nr. 1 from VSCO 2 Community Edition by Versilian Studios (CC0). CP80: Greg Sullivan (CC BY 3.0).", "Upright Light: Upright Piano KW by Gonzalo and Roberto for FreePats (CC0), in the hybrid engine of ToneWerk by Michi71 (GPL-3.0-or-later)." },
+            "Upright and Upright Dark: Upright Piano Nr. 1 and Upright Piano from VSCO 2 Community Edition by Versilian Studios (CC0). CP80: Greg Sullivan (CC BY 3.0).", "Upright Light: Upright Piano KW by Gonzalo and Roberto for FreePats (CC0), in the hybrid engine of ToneWerk by Michi71 (GPL-3.0-or-later)." },
         { { "Salamander", "https://github.com/sfzinstruments/SalamanderGrandPiano" }, { "VSCO 2 CE", "https://github.com/sgossner/VSCO-2-CE" }, { "FreePats", "https://freepats.zenvoid.org" } },
 
         "VOICING", "The character beneath the keys", "Reset to as made",
@@ -81,13 +84,15 @@ const Product& product()
         {
             { "SAMPLED GRAND", "SAMPLED GRAND", "Yamaha C5. Sixteen strengths, recorded to the last of the ring.", "FULLY SAMPLED", "Sampled",
                 { { "HAMMER", { ids::hardness } }, { "STRINGS", { ids::sympathetic, ids::resonance, ids::stretch } }, { "MECHANICS", { ids::action, ids::damper } } } },
-            { "UPRIGHT", "UPRIGHT", "VSCO's Upright Nr. 1. Three strengths, blended by the touch.", "FULLY SAMPLED", "Sampled",
+            { "UPRIGHT", "UPRIGHT", "VSCO's Upright Nr. 1. Three strengths, blended by the touch; two takes of each, in turn.", "FULLY SAMPLED", "Sampled",
                 { { "HAMMER", { ids::hardness } }, { "STRINGS", { ids::sympathetic, ids::stretch } }, { "MECHANICS", { ids::damper } } } },
             { "LIGHT UPRIGHT", "LIGHT UPRIGHT", "A Kawai: a sampled attack that crossfades into computed modes.", "SAMPLED + MODES", "Hybrid: sampled attack, computed modes",
                 { { "ATTACK", { ids::hardness } }, { "DECAY", { ids::decay } }, { "TUNING", { ids::unison, ids::stretch } } },
                 {},
                 { { ids::hardness, "Hardness: the timbre of a harder or softer strike (32 velocity steps per 100 %)." } } },
             { "ELECTRIC GRAND", "ELECTRIC GRAND", "Yamaha CP80. Strings and pickups, four strengths, blended by the touch.", "FULLY SAMPLED", "Sampled",
+                { { "HAMMER", { ids::hardness } }, { "STRINGS", { ids::sympathetic, ids::stretch } }, { "MECHANICS", { ids::damper } } } },
+            { "UPRIGHT DARK", "UPRIGHT DARK", "VSCO's Upright Piano: a darker, rounder upright. Three strengths, blended by the touch.", "FULLY SAMPLED", "Sampled",
                 { { "HAMMER", { ids::hardness } }, { "STRINGS", { ids::sympathetic, ids::stretch } }, { "MECHANICS", { ids::damper } } } },
         },
 
@@ -97,6 +102,7 @@ const Product& product()
             { Upright, "upright_full", "Upright Piano", 1.1f, -4.0f },
             { Light, "upright", "Upright Light", -4.0f, -4.2f },
             { Electric, "cp80", "Electric Grand CP80", -5.5f, -4.0f },
+            { Upright, "upright_dark", "Upright Dark", 1.1f, -4.0f },
         },
         {
             knob (ids::hardness, "Hardness", "Hardness", "Hardness of the hammer felt: harder is brighter, softer is rounder.", -200, 200, "%"),

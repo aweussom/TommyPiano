@@ -32,7 +32,7 @@ namespace
 
     struct Entry // as tools/make_salamander.py writes it
     {
-        uint8_t kind, root, layer, low, high, unused[3];
+        uint8_t kind, root, layer, low, high, take, unused[2]; // take: 1 for a second recording of the same, played in turn
         float tune, centre, level, aim, scale;
         uint32_t offsetLow, offsetHigh, frames; // the offset is 64 bits, unaligned
         uint8_t rest[24];
@@ -75,7 +75,8 @@ namespace
         const int16_t* frames (const Entry& e) const { return reinterpret_cast<const int16_t*> (data_ + e.offset()); }
 
         int layers = 0; // strengths
-        std::array<std::array<const Entry*, kLayers>, 128> note {};
+        std::array<std::array<const Entry*, kLayers>, 128> note {}, second {}; // second: the other take, if the pack has one
+        bool twoTakes = false;
         std::array<std::array<const Entry*, 3>, 128> resonance {};
         std::array<const Entry*, 128> keyNoise {};
         std::array<const Entry*, 2> down {}, up {};
@@ -123,7 +124,7 @@ namespace
                 else
                     for (int k = e.low; k <= e.high; ++k)
                         if (e.kind == Note)
-                            note[size_t (k)][e.layer % kLayers] = &e;
+                            (e.take == 1 ? second : note)[size_t (k)][e.layer % kLayers] = &e;
                         else if (e.kind == Resonance)
                             resonance[size_t (k)][e.layer % 3] = &e;
                         else
@@ -131,8 +132,16 @@ namespace
             }
             for (int k = kLow; k <= kHigh; ++k)
                 for (int i = 0; i < std::max (1, layers); ++i)
+                {
                     if (note[size_t (k)][size_t (i)] == nullptr)
                         return false;
+                    twoTakes = twoTakes || second[size_t (k)][size_t (i)] != nullptr;
+                }
+            if (twoTakes) // a note without a second take plays its first both times
+                for (int k = kLow; k <= kHigh; ++k)
+                    for (int i = 0; i < std::max (1, layers); ++i)
+                        if (second[size_t (k)][size_t (i)] == nullptr)
+                            second[size_t (k)][size_t (i)] = note[size_t (k)][size_t (i)];
 
             WIN32_MEMORY_RANGE_ENTRY range { const_cast<uint8_t*> (data_), size_t (size.QuadPart) };
             PrefetchVirtualMemory (GetCurrentProcess(), 1, &range, 0);
@@ -337,7 +346,8 @@ namespace
                 hard -= 12.0f;
                 soft = 0.82f;
             }
-            const auto& layers = pack_->note[k];
+            const bool other = pack_->twoTakes && (take_[k] = !take_[k]); // the two takes in turn, key by key
+            const auto& layers = other ? pack_->second[k] : pack_->note[k];
             const int count = pack_->layers;
             float aim = curve (layers, count, loud, &Entry::aim);
             if (loud < layers[0]->centre) // below the softest recording: on down, 0.4 dB a step
@@ -613,6 +623,7 @@ namespace
         std::array<Voice, 256> voices_ {};
         std::array<bool, 128> down_ {}, sostenuto_ {};
         std::array<int, 128> velocity_ {};
+        std::array<bool, 128> take_ {};
         std::array<uint64_t, 128> struckAt_ {};
         uint64_t now_ = 0;
         uint32_t strike_ = 0;
@@ -625,7 +636,11 @@ namespace
 
 std::unique_ptr<SoundEngine> createSampledEngine (const Setup& setup, std::string* error)
 {
-    auto pack = Pack::open (setup.preset == "upright_full" ? "upright.pack" : setup.preset == "cp80" ? "cp80.pack" : "salamander.pack", error);
+    auto pack = Pack::open (setup.preset == "upright_full" ? "upright.pack"
+                            : setup.preset == "upright_dark" ? "upright2.pack"
+                            : setup.preset == "cp80"         ? "cp80.pack"
+                                                             : "salamander.pack",
+        error);
     if (pack == nullptr)
         return nullptr;
     return std::make_unique<SampledEngine> (setup, std::move (pack));

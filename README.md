@@ -4,7 +4,8 @@ Acoustic pianos and an electric grand as one VST3 instrument for Windows 11. GPL
 
 - **Salamander Grand**, a Yamaha C5 sampled in full: 16 strengths, to the end of the ring, with pedal, half pedal, sostenuto, soft
   pedal and the ring of the undamped strings (**Sympathetic**; -100 % is off).
-- **Upright Piano**, VSCO's Upright Nr. 1: three strengths, blended by the touch.
+- **Upright Piano**, VSCO's Upright Nr. 1: three strengths, blended by the touch, two takes of each in turn.
+- **Upright Dark**, VSCO's other upright: darker and rounder, three strengths.
 - **Upright Light**, a Kawai with computed strings, so it can be detuned (honky-tonk) and softened (felt).
 - **Electric Grand CP80**, a Yamaha CP80 from its pickups: four strengths, blended by the touch.
 
@@ -18,7 +19,7 @@ not only the file of the same name inside it.
 
 Every control can be learned to a MIDI controller: right-click it. The panel has presets, reverb and an effect chain. CC11 is expression.
 
-**Factory presets (12), with their MIDI program numbers from 0:** 0 Salamander Grand, 1 Salamander Room, 2 Salamander Hall, 3 Salamander Soft, 4 Salamander Bright, 5 Upright Piano, 6 Upright Room, 7 Upright Honky-Tonk, 8 Upright Felt, 9 CP80, 10 CP80 Chorus, 11 CP80 Bright.
+**Factory presets (14), with their MIDI program numbers from 0:** 0 Salamander Grand, 1 Salamander Room, 2 Salamander Hall, 3 Salamander Soft, 4 Salamander Bright, 5 Upright Piano, 6 Upright Room, 7 Upright Honky-Tonk, 8 Upright Felt, 9 CP80, 10 CP80 Chorus, 11 CP80 Bright, 12 Upright Dark, 13 Upright Dark Room.
 
 A program change loads one only when the parameter **MIDI Program Change** is on. It is off from the start and is found in the host's parameter list.
 
@@ -40,7 +41,8 @@ The recordings lie beside this folder. The first build makes each set into one f
 | Folder | From | Becomes |
 |---|---|---|
 | `../SalamanderGrandPiano` (750 MB) | `git clone https://github.com/sfzinstruments/SalamanderGrandPiano`, commit `3382bf9` | `salamander.pack`, 1.3 GB |
-| `../../../ext/vsco2ce/VSCO-2-CE-1.1.0/Keys/Upright Nr1` | VSCO 2 CE 1.1.0, github.com/sgossner/VSCO-2-CE | `upright.pack`, 141 MB |
+| `../../../ext/vsco2ce/VSCO-2-CE-1.1.0/Keys/Upright Nr1` | VSCO 2 CE 1.1.0, github.com/sgossner/VSCO-2-CE | `upright.pack`, 278 MB |
+| `../../../ext/vsco2ce/VSCO-2-CE-1.1.0/Keys/Upright Piano` | the same | `upright2.pack`, 255 MB |
 | `../UprightPianoKW` (32 MB) | freepats.zenvoid.org, 2022-02-21 | the Upright Light's bank (in the repo); `tools/make_pack.py upright_kw` |
 | `../GregSullivan.E-Pianos` (CP80: 11 MB) | `git clone https://github.com/sfzinstruments/GregSullivan.E-Pianos` | `cp80.pack`, 314 MB |
 
