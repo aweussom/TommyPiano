@@ -1,0 +1,18 @@
+# Builds TommyPiano on GitHub with TommyCommon's workflow: a tag v1.2.3 makes that release; "Run workflow" only builds, to try.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+jobs:
+  plugin:
+    uses: aweussom/TommyCommon/.github/workflows/plugin.yml@main
+    with:
+      folder: piano/TommyPiano
+      python: true
+      checkouts: |
+        instruments/piano/SalamanderGrandPiano sfzinstruments/SalamanderGrandPiano
+        instruments/piano/GregSullivan.E-Pianos sfzinstruments/GregSullivan.E-Pianos
+        ext/vsco2ce/VSCO-2-CE-1.1.0 sgossner/VSCO-2-CE 1.1.0 Keys
+    permissions:
+      contents: write
