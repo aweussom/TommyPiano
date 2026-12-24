@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Product.cpp - TommyPiano: the acoustic pianos. A fully sampled grand, upright and electric grand, and a light upright whose strings are computed.
+// Product.cpp - TommyPiano: the acoustic pianos. A fully sampled grand, upright and electric grand, a light upright whose strings are
+// computed, and ten grands computed whole (Resonant Grand's physical model).
 #include <Parameters.h>
 
 #include <hybrid_engine.h>
@@ -7,6 +8,7 @@
 namespace tw::engines
 {
 std::unique_ptr<SoundEngine> createSampledEngine (const Setup& setup, std::string* error);
+std::unique_ptr<SoundEngine> createGrandEngine (const Setup& setup, std::string* error);
 } // namespace tw::engines
 
 namespace tw
@@ -25,10 +27,12 @@ namespace ids
 
 namespace
 {
-enum Family { Full, Upright, Light, Electric };
+enum Family { Full, Upright, Light, Electric, Modelled = 5 }; // the index into the families below (4 is Upright Dark's heading)
 
 std::unique_ptr<engines::SoundEngine> create (int family, const engines::Setup& setup, std::string* error)
 {
+    if (family == Modelled)
+        return engines::createGrandEngine (setup, error);
     return family == Light ? engines::createHybridEngine (setup, error) : engines::createSampledEngine (setup, error);
 }
 
@@ -57,6 +61,17 @@ std::vector<FactoryPreset> presets()
         { "Upright Dark", "upright_dark", {} }, // 12: VSCO's other upright, darker
         { "Upright Dark Room", "upright_dark", { { ids::reverbOn, 1 }, { ids::reverbMix, 15 }, { ids::reverbSize, 35 },
                                                    { ids::reverbDecay, 1.2f }, { ids::reverbDamping, 55 }, { ids::reverbPredelay, 8 } } },
+        // 14 to 23: the modelled grands (Resonant Grand's own ten voices), back on 2026-12-24 with the CPU changes
+        { "Concert Grand", "concert", {} },
+        { "Studio Grand", "studio", {} },
+        { "Velvet Grand", "velvet", {} },
+        { "Chamber Grand", "chamber", {} },
+        { "Stage Grand", "stage", {} },
+        { "Gallery Grand", "gallery", {} },
+        { "Nocturne Grand", "nocturne", {} },
+        { "Walnut Grand", "walnut", {} },
+        { "Session Grand", "session", {} },
+        { "Brass Grand", "brass", {} },
     };
 }
 
@@ -72,10 +87,10 @@ const Product& product()
     static const Product p {
         "TommyGrand", "TOMMYPIANO", // the first: its name until 2026-12-18, saved in projects and presets
         "ACOUSTIC PIANOS", "Felt, steel and spruce.",
-        "Acoustic pianos for playing along: a grand, an upright and an electric grand, sampled in full.",
-        { "Grand: Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), a Yamaha C5.",
+        "Acoustic pianos for playing along: a grand, an upright and an electric grand, sampled in full, and ten grands computed from their geometry.",
+        { "Grand: Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), a Yamaha C5. Modelled grands: Resonant Grand by Nefoxya (MIT).",
             "Upright and Upright Dark: Upright Piano Nr. 1 and Upright Piano from VSCO 2 Community Edition by Versilian Studios (CC0). CP80: Greg Sullivan (CC BY 3.0).", "Upright Light: Upright Piano KW by Gonzalo and Roberto for FreePats (CC0), in the hybrid engine of ToneWerk by Michi71 (GPL-3.0-or-later)." },
-        { { "Salamander", "https://github.com/sfzinstruments/SalamanderGrandPiano" }, { "VSCO 2 CE", "https://github.com/sgossner/VSCO-2-CE" }, { "FreePats", "https://freepats.zenvoid.org" } },
+        { { "Salamander", "https://github.com/sfzinstruments/SalamanderGrandPiano" }, { "Resonant Grand", "https://github.com/cyrcule/ResonantGand" }, { "VSCO 2 CE", "https://github.com/sgossner/VSCO-2-CE" }, { "FreePats", "https://freepats.zenvoid.org" } },
 
         "VOICING", "The character beneath the keys", "Reset to as made",
         "EFFECT CHAIN", "Reverb is independent of FX bypass",
@@ -94,6 +109,9 @@ const Product& product()
                 { { "HAMMER", { ids::hardness } }, { "STRINGS", { ids::sympathetic, ids::stretch } }, { "MECHANICS", { ids::damper } } } },
             { "UPRIGHT DARK", "UPRIGHT DARK", "VSCO's Upright Piano: a darker, rounder upright. Three strengths, blended by the touch.", "FULLY SAMPLED", "Sampled",
                 { { "HAMMER", { ids::hardness } }, { "STRINGS", { ids::sympathetic, ids::stretch } }, { "MECHANICS", { ids::damper } } } },
+            { "MODELLED GRANDS", "MODELLED GRAND", "Hammers, strings, soundboard and air, computed as you play. No samples.", "PHYSICAL MODEL",
+                "Physical model \xc2\xb7 about one CPU core while it sounds",
+                { { "HAMMER", { ids::hardness } }, { "STRINGS", { ids::decay, ids::unison } }, { "MECHANICS", { ids::action, ids::damper } } } },
         },
 
         // The trims bring every piano to one level (tests "[.levels]"); the last number is ToneWerk's for the MK8 chain's input
@@ -103,6 +121,16 @@ const Product& product()
             { Light, "upright", "Upright Light", -4.0f, -4.2f },
             { Electric, "cp80", "Electric Grand CP80", -5.5f, -4.0f },
             { Upright, "upright_dark", "Upright Dark", 1.1f, -4.0f },
+            { Modelled, "concert", "Concert Grand", 10.8f, -4.0f },
+            { Modelled, "studio", "Studio Grand", 9.2f, -4.0f },
+            { Modelled, "velvet", "Velvet Grand", 14.2f, -4.0f },
+            { Modelled, "chamber", "Chamber Grand", 12.8f, -4.0f },
+            { Modelled, "stage", "Stage Grand", 11.9f, -4.0f },
+            { Modelled, "gallery", "Gallery Grand", 13.8f, -4.0f },
+            { Modelled, "nocturne", "Nocturne Grand", 14.4f, -4.0f },
+            { Modelled, "walnut", "Walnut Grand", 11.4f, -4.0f },
+            { Modelled, "session", "Session Grand", 9.5f, -4.0f },
+            { Modelled, "brass", "Brass Grand", 9.1f, -4.0f },
         },
         {
             knob (ids::hardness, "Hardness", "Hardness", "Hardness of the hammer felt: harder is brighter, softer is rounder.", -200, 200, "%"),

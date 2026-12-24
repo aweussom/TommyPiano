@@ -20,6 +20,13 @@ so there the nearest one plays alone.
 **Verdict: no** (the user, 2026-12-17). The modelled one took 40-70 % of real time on four cores and could not keep up on one (131 %), with
 AVX2 intrinsics; MSVC's own `omp simd` gave 300 %. The sampled grand takes 1 % and sounds better. Code and details: commit `8bb5a35`.
 
+**Update 2026-12-24: the modelled grands are back; the light grands stay out.** The user compared them on studio monitors: every
+modelled render sounded "more piano" than Salamander, and pianists will hear it. With three CPU changes (sleeping keys, the gated
+longitudinal projection, reduced seated keys; `engine/grand/README.md`) one thread now keeps up: Chopin's Prelude 20 (92 s) renders
+in 79 s and Grieg's Kobold (87 s) in 80.5 s with GCC, where they took 117.8 and 126.8 s; this plug-in on four threads takes 36 and
+43 s. After the last key the cost falls to under a fifth within seconds, where it ran on in full for 10 to 16 s. What stays true:
+it is some fifty times dearer than the sampled grand, so Salamander is still what a new instance plays.
+
 ## The upright's loops as the SFZ has them
 
 **Verdict: no.** The level of a loop is constant, so a held note would never end. `tools/make_pack.py` writes them out with the decay

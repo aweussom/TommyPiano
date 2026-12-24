@@ -13,6 +13,10 @@ Acoustic pianos and an electric grand as one VST3 instrument for Windows 11. GPL
 - **Upright Dark**, VSCO's other upright: darker and rounder, three strengths.
 - **Upright Light**, a Kawai with computed strings, so it can be detuned (honky-tonk) and softened (felt).
 - **Electric Grand CP80**, a Yamaha CP80 from its pickups: four strengths, blended by the touch.
+- **Ten modelled grands** (Concert, Studio, Velvet, Chamber, Stage, Gallery, Nocturne, Walnut, Session, Brass): the physical model of
+  [Resonant Grand](https://github.com/cyrcule/ResonantGand), no samples. Hammers, strings, soundboard and air are computed as you
+  play, so it answers the touch and the pedal as a piano does. It takes about one CPU core while it sounds (spread over up to four),
+  where the sampled pianos take next to nothing, and little when it is at rest.
 
 **What it is for.** It was made for playing along with the styles of the most famous arranger keyboard (and of its older siblings) in a fork of
 [JJazzLab](https://github.com/jjazzboss/JJazzLab): the pianos those styles ask for most, at one level with the other Tommy instruments, chosen by program change or by name. It is an ordinary VST3 plug-in, though, and plays in any host, for anything.
@@ -27,7 +31,7 @@ not only the file of the same name inside it.
 
 Every control can be learned to a MIDI controller: right-click it. The panel has presets, reverb and an effect chain. CC11 is expression.
 
-**Factory presets (14), with their MIDI program numbers from 0:** 0 Salamander Grand, 1 Salamander Room, 2 Salamander Hall, 3 Salamander Soft, 4 Salamander Bright, 5 Upright Piano, 6 Upright Room, 7 Upright Honky-Tonk, 8 Upright Felt, 9 CP80, 10 CP80 Chorus, 11 CP80 Bright, 12 Upright Dark, 13 Upright Dark Room.
+**Factory presets (24), with their MIDI program numbers from 0:** 0 Salamander Grand, 1 Salamander Room, 2 Salamander Hall, 3 Salamander Soft, 4 Salamander Bright, 5 Upright Piano, 6 Upright Room, 7 Upright Honky-Tonk, 8 Upright Felt, 9 CP80, 10 CP80 Chorus, 11 CP80 Bright, 12 Upright Dark, 13 Upright Dark Room, 14 Concert Grand, 15 Studio Grand, 16 Velvet Grand, 17 Chamber Grand, 18 Stage Grand, 19 Gallery Grand, 20 Nocturne Grand, 21 Walnut Grand, 22 Session Grand, 23 Brass Grand.
 
 A program change loads one only when the parameter **MIDI Program Change** is on. It is off from the start and is found in the host's parameter list.
 
