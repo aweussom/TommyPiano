@@ -240,3 +240,28 @@ TEST_CASE ("Sampled CP80: every strength follows the one before it, and a note d
     CHECK (level (a, 19.0, 19.5) < level (a, 0.1, 0.6) - 25.0);
     CHECK (worst < 3.0);
 }
+
+TEST_CASE ("Ready: off at once when another piano is asked for, on when it can sound", "[sampled][ready]")
+{
+    PluginProcessor p;
+    start (p, 48000.0);
+    auto* ready = p.getParameters().getLast();
+    REQUIRE (ready->getName (32) == "Ready");
+    CHECK (!ready->isAutomatable());
+    REQUIRE (waitForInstrument (p));
+    render (p, 0.1, {});
+    p.dispatchMidi(); // what the message thread's timer does
+    CHECK (ready->getValue() > 0.5f);
+    setParam (p, tw::ids::instrument, float (tw::instrumentIndex ("cp80")));
+    render (p, 0.01, {});
+    CHECK (ready->getValue() < 0.5f);
+    for (int i = 0; i < 1000 && ready->getValue() < 0.5f; ++i)
+    {
+        juce::Thread::sleep (10);
+        p.dispatchMidi(); // no block processed meanwhile
+    }
+    CHECK (ready->getValue() > 0.5f);
+    juce::MemoryBlock state;
+    p.getStateInformation (state);
+    CHECK (!state.toString().containsIgnoreCase ("Ready"));
+}
