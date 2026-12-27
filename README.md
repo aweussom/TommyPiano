@@ -66,3 +66,6 @@ Open work: `TODO.md`. Tried and dropped: `TODONT.md`. Credits: `CREDITS.md`.
 
 This program will not transfer any information to other networked systems unless specifically requested by the
 user or the person installing or operating it.
+
+`tools/pack_vorbis.py <in.pack> <out.pack>` makes a copy of a pack with Ogg Vorbis inside (q2, about a twentieth of the size), for a small installation:
+the engine decodes it into memory when the piano is loaded.

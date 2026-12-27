@@ -45,7 +45,7 @@ add_dependencies(sampled salamander)
 
 add_library(engines INTERFACE)
 target_link_libraries(engines INTERFACE sampled grand hybrid)
-tommy_instrument(TommyPiano CODE TmGr ENGINE engines SOURCES product/Product.cpp)
+tommy_instrument(TommyPiano CODE TmGr ENGINE engines SOURCES product/Product.cpp product/Vorbis.cpp)
 
 # hard links: the build folder holds the recordings once
 foreach(file IN LISTS packs)

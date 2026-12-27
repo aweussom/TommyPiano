@@ -3,6 +3,7 @@
 //
 // The pack is mapped, not read: one copy in memory for every instance on the machine. Every page is touched while the engine is
 // built, on the loader thread, so the audio thread finds it there. A note is two neighbouring strengths, in phase, blended.
+// A version 2 pack (tools/pack_vorbis.py) holds Ogg Vorbis instead: it is decoded into memory when it is opened.
 #include <sound_engine.h>
 
 #define WIN32_LEAN_AND_MEAN
@@ -13,15 +14,20 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <thread>
+#include <vector>
 
 namespace tw::engines
 {
+bool decodeVorbis (const uint8_t* data, size_t bytes, int16_t* out, size_t frames); // product/Vorbis.cpp
+
 namespace
 {
     constexpr int kRate = 48000, kLow = 21, kHigh = 108, kLayers = 16; // kLayers: the most a pack has
@@ -35,7 +41,7 @@ namespace
         uint8_t kind, root, layer, low, high, take, unused[2]; // take: 1 for a second recording of the same, played in turn
         float tune, centre, level, aim, scale;
         uint32_t offsetLow, offsetHigh, frames; // the offset is 64 bits, unaligned
-        uint8_t rest[24];
+        uint8_t rest[24]; // version 2: the stream's length in bytes in the first four
         uint64_t offset() const { return (uint64_t (offsetHigh) << 32) | offsetLow; }
     };
     static_assert (sizeof (Entry) == 64);
@@ -72,7 +78,12 @@ namespace
                 CloseHandle (file_);
         }
 
-        const int16_t* frames (const Entry& e) const { return reinterpret_cast<const int16_t*> (data_ + e.offset()); }
+        const int16_t* frames (const Entry& e) const
+        {
+            if (decoded_.empty())
+                return reinterpret_cast<const int16_t*> (data_ + e.offset());
+            return decoded_[size_t (&e - entries_)].data() + 2 * kPad;
+        }
 
         int layers = 0; // strengths
         std::array<std::array<const Entry*, kLayers>, 128> note {}, second {}; // second: the other take, if the pack has one
@@ -108,14 +119,18 @@ namespace
             std::memcpy (&version, data_ + 8, 4);
             std::memcpy (&count, data_ + 12, 4);
             std::memcpy (&expected, data_ + 16, 8);
-            if (std::memcmp (data_, "TMYPIANO", 8) != 0 || version != 1 || count > 1024 || expected != uint64_t (size.QuadPart))
+            if (std::memcmp (data_, "TMYPIANO", 8) != 0 || (version != 1 && version != 2) || count > 1024 || expected != uint64_t (size.QuadPart))
                 return false;
 
             const auto* entries = reinterpret_cast<const Entry*> (data_ + 64);
+            entries_ = entries;
             for (uint32_t i = 0; i < count; ++i)
             {
                 const auto& e = entries[i];
-                if (e.offset() + uint64_t (e.frames) * 4 + 64 > expected || e.high > 127)
+                uint32_t stream = 0;
+                std::memcpy (&stream, e.rest, 4);
+                const auto end = e.offset() + (version == 1 ? uint64_t (e.frames) * 4 + 64 : uint64_t (stream));
+                if (end > expected || e.high > 127)
                     return false;
                 if (e.kind == Note)
                     layers = std::max (layers, std::min (int (e.layer) + 1, kLayers));
@@ -143,6 +158,9 @@ namespace
                         if (second[size_t (k)][size_t (i)] == nullptr)
                             second[size_t (k)][size_t (i)] = note[size_t (k)][size_t (i)];
 
+            if (version == 2)
+                return decode (count);
+
             WIN32_MEMORY_RANGE_ENTRY range { const_cast<uint8_t*> (data_), size_t (size.QuadPart) };
             PrefetchVirtualMemory (GetCurrentProcess(), 1, &range, 0);
             volatile uint8_t sink = 0;
@@ -151,6 +169,35 @@ namespace
             return true;
         }
 
+        // every recording into memory, with silence before and after it for the interpolator, on all the processors
+        bool decode (uint32_t count)
+        {
+            decoded_.resize (count);
+            std::atomic<uint32_t> next { 0 };
+            std::atomic<bool> ok { true };
+            auto work = [&] {
+                for (uint32_t i; ok && (i = next++) < count;)
+                {
+                    const auto& e = entries_[i];
+                    uint32_t stream = 0;
+                    std::memcpy (&stream, e.rest, 4);
+                    decoded_[i].assign (2 * (size_t (e.frames) + 2 * kPad), 0);
+                    if (!decodeVorbis (data_ + e.offset(), stream, decoded_[i].data() + 2 * kPad, e.frames))
+                        ok = false;
+                }
+            };
+            std::vector<std::thread> threads;
+            for (unsigned t = 1; t < std::max (1u, std::thread::hardware_concurrency()); ++t)
+                threads.emplace_back (work);
+            work();
+            for (auto& t : threads)
+                t.join();
+            return ok;
+        }
+
+        static constexpr int kPad = 16; // as PAD in tools/make_*.py
+        const Entry* entries_ = nullptr;
+        std::vector<std::vector<int16_t>> decoded_;
         HANDLE file_ = INVALID_HANDLE_VALUE, mapping_ = nullptr;
         const uint8_t* data_ = nullptr;
     };
