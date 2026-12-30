@@ -1,7 +1,7 @@
-# TommyPiano
+# Wpiano
 
-**[Download TommyPiano for Windows (TommyPiano-Setup.exe, 880 MB)](https://github.com/aweussom/TommyPiano/releases/latest/download/TommyPiano-Setup.exe)**,
-or [all the Tommy instruments at once](https://github.com/aweussom/TommyCommon/releases/latest/download/TommyInstruments-Setup.exe) (a small installer that lets you tick the ones you want and fetches them).
+**[Download Wpiano for Windows (TommyPiano-Setup.exe, 880 MB)](https://github.com/aweussom/Wpiano/releases/latest/download/TommyPiano-Setup.exe)**,
+or [all the W instruments at once](https://github.com/aweussom/Wcommon/releases/latest/download/TommyInstruments-Setup.exe) (a small installer that lets you tick the ones you want and fetches them).
 Windows 10 or 11, 64-bit; it installs the VST3 plug-in where every host looks for it. Windows may say the installer is from an
 unknown publisher (it is not code-signed): click *More info*, then *Run anyway*. Uninstall it under *Settings > Apps*.
 

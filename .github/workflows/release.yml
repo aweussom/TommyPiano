@@ -1,4 +1,4 @@
-# Builds TommyPiano on GitHub with TommyCommon's workflow: a tag v1.2.3 makes that release; "Run workflow" only builds, to try.
+# Builds TommyPiano on GitHub with Wcommon's workflow: a tag v1.2.3 makes that release; "Run workflow" only builds, to try.
 name: release
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 jobs:
   plugin:
-    uses: aweussom/TommyCommon/.github/workflows/plugin.yml@main
+    uses: aweussom/Wcommon/.github/workflows/plugin.yml@main
     with:
       folder: piano/TommyPiano
       python: true
